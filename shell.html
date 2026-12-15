@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no"
+    />
+    <title>Skybound • Mountain Flight</title>
+    <style>
+      /*style*/
+    </style>
+  </head>
+  <body>
+    <div id="overlay">
+      <button class="signal" id="controller" aria-haspopup="dialog">
+        <i>P1</i><span><b>No controller</b><small>Press a button</small></span
+        ><em></em>
+      </button>
+      <button class="signal" id="controller2" aria-haspopup="dialog">
+        <i>P2</i><span><b>No controller</b><small>Press a button</small></span
+        ><em></em>
+      </button>
+      <div id="players">
+        <button id="one" aria-pressed="true">1 Player</button
+        ><button id="two" aria-pressed="false">2 Players</button>
+      </div>
+      <div id="contactRules">
+        <button data-rule="bump" aria-pressed="true">Gentle bump</button>
+        <button data-rule="spin" aria-pressed="false">Spin &amp; stall</button>
+        <button data-rule="out" aria-pressed="false">Knockout</button>
+        <div id="ruleHint">A little shove. Terrain hits cost 3 seconds.</div>
+      </div>
+
+      <div id="race">
+        <div id="countdown"></div>
+        <button
+          id="racePause"
+          aria-label="Pause race"
+          aria-keyshortcuts="Space P Escape"
+          title="Pause both pilots with Space, P, Esc or either controller’s + or −"
+        >
+          <svg
+            width="13"
+            height="16"
+            viewBox="0 0 13 16"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <rect width="4" height="16" rx="1" />
+            <rect x="9" width="4" height="16" rx="1" />
+          </svg>
+          Pause <span>Space</span>
+        </button>
+      </div>
+      <header>
+        <div id="brand">
+          <svg viewBox="0 0 62 42">
+            <path
+              fill="#ff641d"
+              d="M0 6h60L30 39H17L38 16H9zm10 14h20l-8 9h-4z"
+            /></svg
+          >SKYBOUND
+        </div>
+        <button id="customize" aria-expanded="false">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 7h11m4 0h3M3 17h3m4 0h11" />
+            <circle cx="16" cy="7" r="2.8" />
+            <circle cx="8" cy="17" r="2.8" /></svg
+          >Customize
+        </button>
+      </header>
+      <aside id="garage" hidden>
+        <div id="editing"><button>P1</button><button>P2</button></div>
+        <div class="paintVehicle">
+          <button id="paintPrev" aria-label="Previous vehicle">‹</button>
+          <div id="paintTitle"></div>
+          <button id="paintNext" aria-label="Next vehicle">›</button>
+        </div>
+        <div id="patterns"></div>
+        <div id="paints">
+          <label>Base <input type="color" id="base" /></label
+          ><label>Stripe <input type="color" id="stripe" /></label>
+        </div>
+        <button id="donePaint">Done</button>
+      </aside>
+      <div id="compass"><div id="strip"></div></div>
+
+      <div id="footer">
+        <div id="dock">
+          <button
+            id="options"
+            aria-label="Flight controls"
+            aria-controls="tray"
+            aria-expanded="false"
+            title="Sound, help and fullscreen"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M3 6h9m5 0h4M3 17h4m5 0h9" />
+              <circle cx="14" cy="6" r="2.5" />
+              <circle cx="9" cy="17" r="2.5" />
+            </svg>
+          </button>
+          <button
+            id="equipment"
+            aria-label="Flight controls"
+            aria-expanded="false"
+            aria-controls="tray"
+          ></button>
+          <button id="pause" title="Pause" aria-label="Pause">Ⅱ</button>
+          <div id="tray" hidden>
+            <nav id="modes" aria-label="Flight gear"></nav>
+            <div id="actions">
+              <button
+                id="sound"
+                title="Sound"
+                aria-label="Toggle sound"
+              ></button
+              ><button id="help" title="How to fly" aria-label="How to fly">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1.5.7-1.5 1.6-1.5 2.4M12 18h.01"
+                  />
+                  <circle cx="12" cy="12" r="9" />
+                </svg></button
+              ><button id="full" title="Fullscreen" aria-label="Fullscreen">
+                <svg viewBox="0 0 24 24">
+                  <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="range">
+          <div class="caption">
+            <svg viewBox="0 0 24 24">
+              <path d="m1 20 8-15 5 9 4-7 6 13zM6 11l3 2 2-2" /></svg
+            ><span id="location">Mountain range</span>
+          </div>
+          <div class="row">
+            <span id="name"></span
+            ><button id="prev" aria-label="Previous course">‹</button
+            ><button id="next" aria-label="Next course">›</button>
+          </div>
+        </div>
+        <button id="launch">
+          <svg viewBox="0 0 24 24">
+            <path fill="currentColor" stroke="none" d="M5 2 22 12 5 22z" /></svg
+          >Launch<kbd>Space</kbd>
+        </button>
+        <div id="best">
+          <div class="caption">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5 6m11-6h4q0 7-5 6M12 15v5m-5 1h10"
+              /></svg
+            >Best score
+          </div>
+          <div class="row"><span id="record">0</span> <small>PTS</small></div>
+        </div>
+      </div>
+      <div id="hud">
+        <div id="panel">
+          <canvas
+            id="gauges"
+            aria-label="Airspeed in km/h, flight attitude and altitude in metres"
+          ></canvas>
+          <div id="readings">
+            <div>Ground <b id="clearance"></b></div>
+            <div>Vertical <b id="vertical"></b></div>
+          </div>
+        </div>
+        <div id="navigation">
+          <canvas
+            id="chart"
+            aria-label="North-up terrain map with heading, flight trail and rings"
+          ></canvas>
+          <div id="score"></div>
+        </div>
+        <div id="approach" hidden></div>
+        <div id="toast"></div>
+        <div id="touch">
+          <button data-key="a">◀</button><button data-key="d">▶</button
+          ><button data-key="w">Dive</button
+          ><button data-key="s">Pull up</button>
+        </div>
+      </div>
+    </div>
+    <div id="radioDock">
+      <button id="radioButton" aria-label="Radio" aria-expanded="false">
+        <svg viewBox="0 0 24 24">
+          <path d="M9 17V5l12-2v13M9 9l12-2" />
+          <ellipse cx="6" cy="17.5" rx="3" ry="2.5" />
+          <ellipse cx="18" cy="16" rx="3" ry="2.5" />
+        </svg>
+      </button>
+      <div id="radioBox" hidden>
+        <div class="radioHeading">
+          Skybound FM <button id="power">Off</button>
+        </div>
+        <div id="stations"></div>
+        <label for="volume"
+          >Radio volume
+          <input id="volume" type="range" min="0" max="100" step="1" /><output
+            id="percent"
+          ></output
+        ></label>
+        <div class="crossfade">
+          <label for="mix"
+            ><span>Effects <output id="fxShare"></output></span
+            ><span><output id="musicShare"></output> Music</span></label
+          >
+          <input
+            type="range"
+            id="mix"
+            aria-label="Effects and music balance"
+            min="0"
+            max="100"
+            step="1"
+            value="60"
+          />
+        </div>
+        <div class="radioHelp">
+          P1 in flight · Y on/off · centered X station<br />R on/off · T station
+          · [ ] volume
+        </div>
+      </div>
+    </div>
+    <div id="tuning" role="status" hidden></div>
+    <div id="modal" hidden>
+      <section>
+        <h1 id="title"></h1>
+        <div id="info"></div>
+        <div id="radioKeys">
+          Bank + X to roll · P1 centered X next station　Y radio on/off
+        </div>
+        <button id="resume"></button><button id="retire" hidden>End race</button
+        ><button id="back">Return to launch</button>
+      </section>
+    </div>
+    <dialog id="padTest" aria-labelledby="testHeading">
+      <h1 id="testHeading">Controller test</h1>
+      <p>
+        Move the sticks or press any button. Choose Map to teach the four face
+        buttons in order. Game controls are suspended during this test.
+      </p>
+      <div class="reports">
+        <article id="padReport0">
+          <h2>Player 1</h2>
+          <b></b><small></small><strong></strong><output></output>
+          <div class="buttons"></div>
+        </article>
+        <article id="padReport1">
+          <h2>Player 2</h2>
+          <b></b><small></small><strong></strong><output></output>
+          <div class="buttons"></div>
+        </article>
+      </div>
+      <form method="dialog"><button autofocus>Done</button></form>
+    </dialog>
+    <script>
+      /*game*/
+    </script>
+  </body>
+</html>

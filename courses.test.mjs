@@ -1,0 +1,146 @@
+import { world } from "./world.js";
+import { wildlife } from "./wildlife.js";
+import { canyonGate, gateHeight, shelves } from "./canyon.js";
+import { trenchX } from "./trench.js";
+import { cruise, advance } from "./physics.js";
+import * as T from "three";
+import { readFileSync } from "node:fs";
+import { build } from "esbuild";
+import puppeteer from "puppeteer-core";
+import assert from "node:assert/strict";
+const terrain = world(new T.Scene());
+terrain.generate(3);
+const animals = new T.Scene(),
+  herds = wildlife(animals, terrain.height);
+herds.clear(3);
+for (const [x, z, y] of shelves) {
+  const spot = new T.Vector3(x, y, z);
+  herds.update(spot, 3);
+  assert.ok(
+    animals.children.some((group) =>
+      group.children.some(
+        (o) =>
+          o.visible && o.name === "goat" && o.position.distanceTo(spot) < 5,
+      ),
+    ),
+    "missing ledge goat",
+  );
+}
+for (let d = 0; d <= 5139; d++) {
+  const p = { x: canyonGate(d), y: gateHeight(d), z: -d };
+  assert.ok(
+    terrain.height(p.x, p.z) < p.y - 18 &&
+      !terrain.passes.some((w) => w.solid(p)),
+    "canyon obstruction " + d,
+  );
+}
+terrain.generate(4);
+assert.ok(terrain.strike({ x: trenchX(440), y: 3450, z: -440 }, 0.87));
+for (const mode of [0, 1, 2]) {
+  const f = {
+    mode,
+    heading: 0,
+    bank: 0,
+    pitch: 0,
+    speed: cruise[mode],
+    vy: 0,
+    pos: new T.Vector3(0, 3450, 0),
+  };
+  for (let j = 0; j < 40000 && f.pos.z > -5150; j++) {
+    const look = f.speed * 1.2;
+    const yaw = Math.atan2(trenchX(-f.pos.z + look) - f.pos.x, look);
+    advance(
+      f,
+      0.01,
+      T.MathUtils.clamp(2.3 * (yaw - f.heading), -1, 1),
+      0,
+      terrain.height,
+    );
+    assert.ok(
+      Math.abs(f.pos.x - trenchX(-f.pos.z)) < 32 &&
+        !terrain.passes.some((w) => w.solid(f.pos)),
+      "blocked banking path",
+    );
+  }
+  assert.ok(f.pos.z <= -5150);
+}
+const code =
+  readFileSync("game.js", "utf8").replaceAll(
+    "requestAnimationFrame(frame);",
+    "",
+  ) +
+  `
+window.visit=(id,d)=>{
+  if(region!==id){home();change(id-region);}
+  if(d===0){home();choose(id===4?2:0);frame(last);return;}
+  if(state==="home")launch();
+  remaining=0;
+  heading=0;
+  if(id===4){
+    pos.set(trenchX(d),3450,-d);
+    heading=Math.atan2(trenchX(d+100)-trenchX(d),100);
+    speed=128;vy=0;
+  }else{
+    pos.set(canyonGate(d),gateHeight(d)+35,-d);
+    heading=Math.atan2(canyonGate(d+180)-canyonGate(d),180);
+    speed=52;vy=-14;
+  }
+  frame(last);
+}
+window.checkGates=()=>{
+ for(const g of course){
+   if(!Number.isFinite(g.position.y)||terrain.height(g.position.x,g.position.z)>=g.position.y-g.scale.x||terrain.passes.some(p=>p.solid(g.position)))throw Error("Blocked ring "+course.indexOf(g))
+ }
+ for(const site of terrain.sites)for(const x of [-50,0,50])for(const z of [-190,0,190])if(Math.abs(terrain.height(site.x+x,site.z+z)-site.y)>.1)throw Error("Runway not flat")
+}
+`;
+const script = await build({
+  stdin: { contents: code, resolveDir: process.cwd() },
+  bundle: true,
+  write: false,
+});
+const browser = await puppeteer.launch({
+  executablePath:
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => {
+    console.log(e.message);
+    errors.push(e.message);
+  });
+  page.on("console", (m) => {
+    if (m.type() === "error") {
+      console.log(m.text().slice(0, 1300));
+      errors.push(m.text());
+    }
+  });
+  await page.setViewport({ width: 1200, height: 720 });
+  await page.setContent(
+    readFileSync("shell.html", "utf8").replace(
+      "/*style*/",
+      readFileSync("style.css", "utf8"),
+    ),
+  );
+  await page.addScriptTag({ content: script.outputFiles[0].text });
+  for (const [id, depths] of [
+    [3, [0, 300, 1560, 2320, 4100, 4980]],
+    [4, [0, 240, 610, 1220, 4840]],
+    [0, [0]],
+  ]) {
+    for (const d of depths) {
+      await page.evaluate(([i, n]) => window.visit(i, n), [id, d]);
+      await page.screenshot({
+        path: "/tmp/course-" + id + "-" + d + ".jpg",
+        quality: 92,
+      });
+    }
+    await page.evaluate(() => window.checkGates());
+    console.log("Checked course", id);
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}
