@@ -716,8 +716,12 @@ onkeyup = (e) => {
   keys[match.active ? k : keyMap[k] || k] = false;
 };
 onblur = pause;
+for (const event of ["selectstart", "contextmenu"]) {
+  $("touch").addEventListener(event, (e) => e.preventDefault());
+}
 for (let b of $("touch").children) {
   b.onpointerdown = (e) => {
+    e.preventDefault();
     if (b.dataset.key === "roll") return tryRoll(0);
     b.setPointerCapture(e.pointerId);
     keys[b.dataset.key] = true;

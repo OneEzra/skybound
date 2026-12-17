@@ -252,6 +252,14 @@ kbd {
 #touch {
   display: none;
 }
+/* Holding a flight control should never open the iOS copy menu. */
+#touch,
+#touch button {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
 #modal {
   z-index: 3;
   background: #08192e88;
@@ -2085,7 +2093,6 @@ body:not(.duo):not(.flight):has(#garage:not([hidden])) .signal {
     height: 52px;
     border-radius: 12px;
     font-size: 14px;
-    touch-action: none;
   }
   #touch button:nth-child(3) {
     margin-left: auto;
