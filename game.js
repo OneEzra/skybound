@@ -1,3 +1,5 @@
+import { flightGuide } from "./guide.js";
+import { ringCount, ringDistance } from "./route.js";
 import { canyonId, canyonGate, gateHeight } from "./canyon.js";
 import { trenchX } from "./trench.js";
 import { signal } from "./signal.js";
@@ -25,7 +27,7 @@ scene.fog = new T.FogExp2(0x9bbad9, 0.000225);
 let light = new T.DirectionalLight(0xffecd9, 2.65);
 light.position.set(7, 10, 4);
 scene.add(light, new T.HemisphereLight(0xfffaff, 0xadc6e3, 1.68));
-let terrain = world(scene),
+let terrain = world(scene, pew),
   pilot = new T.Group(),
   models = [0, 1, 2].map(gear);
 pilot.add(...models);
@@ -129,6 +131,21 @@ function startAudio() {
 const music = radio(startAudio, (level) => {
   if (effects) effects.gain.setTargetAtTime(level, audio.currentTime, 0.05);
 });
+function pew() {
+  if (!audio || muted || state !== "fly") return;
+  const osc = audio.createOscillator(),
+    env = audio.createGain(),
+    t = audio.currentTime;
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(1480, t);
+  osc.frequency.exponentialRampToValueAtTime(145, t + 0.17);
+  env.gain.setValueAtTime(0.001, t);
+  env.gain.exponentialRampToValueAtTime(0.16, t + 0.008);
+  env.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+  osc.connect(env).connect(effects);
+  osc.start(t);
+  osc.stop(t + 0.21);
+}
 function ding() {
   if (!audio || muted) return;
   for (let f of [660, 990]) {
@@ -275,7 +292,7 @@ for (let i = -45; i <= 45; i++) {
 }
 const ringGeo = new T.TorusGeometry(1, 0.039, 12, 96),
   inner = new T.TorusGeometry(0.955, 0.008, 6, 96);
-for (let i = 0; i < 22; i++) {
+for (let i = 0; i < ringCount; i++) {
   let g = new T.Group();
   g.userData.bonus = i % 5 === 4;
   g.add(
@@ -302,7 +319,7 @@ for (let i = 0; i < 22; i++) {
 function setCourse() {
   let ratio = sink[mode] / cruise[mode];
   course.forEach((g, i) => {
-    let d = 204 + 235 * i,
+    let d = ringDistance(i),
       x =
         i === 0
           ? 0
@@ -521,6 +538,7 @@ function launch() {
   showTray(false);
   if (state !== "paused") {
     reset();
+    if (!duo) landing.open(terrain.sites);
     if (duo) {
       pilot.visible = false;
       for (const t of trail) t.o.visible = false;
@@ -554,15 +572,23 @@ function help() {
   if (state === "fly") state = "paused";
   dialog(
     "How to fly",
-    (duo
-      ? "<p>Race side by side. P1 uses controller 1 or WASD and 1–3. P2 uses controller 2 or arrows and 7–9. L/R change gear. Hit terrain and you rejoin a little farther back after 3 seconds. Land for 1,000, finish first for 1,500 more and earn a bonus for faster times. Highest score wins. Airtime and low flight bonuses apply only in solo.</p>"
-      : "") +
-      "<div><b>Radio</b>R on/off · T station · [ ] volume</div><p>On launch, X cycles finishes and P1 uses Y to change player count. Bank hard left or right and tap X for a barrel roll. With the stick centered P1 uses X for next station, Y for radio power and D-pad up/down for volume. On results press A for another flight or B to return to launch.</p><div><b>Controller</b>A / B to launch</div><div><b>Steer</b>Left stick • down to pull up</div><div><b>Gear / range</b>L / R • D-pad ← →</div><div><b>Pause / menu</b>+ / −</div><div><b>Turn</b>A / D or ← / →</div><div><b>Dive / pull up</b>W / S or ↑ / ↓</div><div><b>Switch gear</b>1 – 3 or tap a mode</div><div><b>Pause / resume</b>Esc or P</div><p>Read airspeed, attitude and altitude from left to right. The map points north. Circles show rings and the blue trail shows where you flew. Cyan arches mark rock passages worth 500 points each.</p><p>Earn <b>10 points a second</b> in the air, <b>250 per ring</b> and up to <b>40 extra per second</b> below 100 m of clearance.</p><p>Dive to gain speed. Pull up to slow down. Hang gliders catch rising air near ridges. Use the jet to climb.</p><p>Rings are optional. Gold rings are worth 500. Two sites appear as you reach the end of the course. Follow either green marker and descend within 8 m over the runway before the amber line for <b>500 points</b>, or keep flying.</p>Land elsewhere with a hang glider below 8 m/s descent and 22 m/s forward for <b>500 points</b>.",
+    "",
     state === "home" ? "Got it" : "Resume flight",
     state === "home" ? home : launch,
   );
+  flightGuide(
+    $("info"),
+    pads[0]?.connected
+      ? "Controller"
+      : matchMedia("(any-pointer: coarse)").matches
+        ? "Touch"
+        : "Keyboard",
+    terrain.orbital,
+  );
+  $("info").scrollTop = 0;
+  $("modal").querySelector("section").scrollTop = 0;
 }
-$("help").onclick = help;
+$("guide").onclick = $("help").onclick = help;
 function pause() {
   if (state !== "fly") return;
   state = "paused";
@@ -650,8 +676,7 @@ onkeydown = (e) => {
   if (k === "r") return music.toggle();
   if (k === "t") return music.next();
   if (k === "[" || k === "]") return music.volume(k === "]" ? 5 : -5);
-  if (k === " ")
-    return match.active && state === "fly" ? pause() : primaryAction();
+  if (k === " ") return state === "fly" ? pause() : primaryAction();
   if (k === "escape" && !$("garage").hidden) {
     garage(false);
     return;
@@ -693,6 +718,7 @@ onkeyup = (e) => {
 onblur = pause;
 for (let b of $("touch").children) {
   b.onpointerdown = (e) => {
+    if (b.dataset.key === "roll") return tryRoll(0);
     b.setPointerCapture(e.pointerId);
     keys[b.dataset.key] = true;
   };
@@ -856,8 +882,9 @@ function step(dt) {
     if (hit && time > pulseUntil) {
       pulseUntil = time + 1;
       speed *= 0.84;
-      bank += hit * 0.35;
-      toast("Pulse hit · Slowing");
+      bank += hit * 0.62;
+      heading += hit * 0.065;
+      toast("Pulse hit · Countersteer");
     }
   }
   points += dt * 10;
@@ -921,10 +948,6 @@ function step(dt) {
       ding();
       toast(terrain.orbital ? "+500  •  Conduit" : "+500  •  Rock passage");
     }
-  }
-  if (!landing.remaining.length && pos.z <= -4450) {
-    landing.unlock(terrain.sites);
-    toast("Touch down before the amber line");
   }
   const outcome = landing.step(pos, vy, heading);
   if (outcome === "late") return finish("Crashed · Late touchdown");
@@ -1100,7 +1123,7 @@ function frame(now) {
         clamp((1200 - dist) / 580, 0, 1) * T.MathUtils.smoothstep(edge, 4, 14);
     });
   }
-  terrain.draw(time, course.at(-1).userData);
+  terrain.draw(time, course.at(-1).userData, pos);
   if (!terrain.orbital) fauna.update(pos, time);
   renderer.render(scene, cam);
   requestAnimationFrame(frame);

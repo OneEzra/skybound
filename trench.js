@@ -1,3 +1,4 @@
+import { finalGate } from "./route.js";
 import * as T from "three";
 
 export const trenchId = 4;
@@ -12,11 +13,12 @@ export function trenchX(d) {
     2 * bend(d, 1190, 355) +
     2 * bend(d, 2550, 355) -
     2 * bend(d, 3910, 355) +
-    bend(d, 4590, 210)
+    bend(d, 4590, 210) +
+    0.85 * (bend(d, 4920, 180) - 2 * bend(d, 5690, 350) + bend(d, 6460, 200))
   );
 }
 function breadth(d) {
-  return 197 + Math.max(0, Math.min(1, (d - 4930) / 580)) * 510;
+  return 197 + Math.max(0, Math.min(1, (d - finalGate + 209) / 580)) * 510;
 }
 export function trenchHeight(x, z) {
   const d = -z;
@@ -117,7 +119,7 @@ export function makeTrench(root, vertex) {
     state = (Math.imul(state, 1664525) + 1013904223) | 0;
     return (state >>> 0) / 4294967296;
   }
-  for (let d = -180; d < 6900; d += 30) {
+  for (let d = -180; d < finalGate + 1800; d += 30) {
     const x = trenchX(d),
       w = breadth(d),
       slope = (trenchX(d - 15) - trenchX(d + 15)) / 30;
@@ -156,14 +158,14 @@ export function makeTrench(root, vertex) {
       box(edge + s * 73, 3670 + h / 2, -d, 70, h, 26, slate, slope);
       box(edge + s * 73, 3670 + h, -d, 72, 4, 27, ink, slope);
       box(edge + s * 73, 3674 + h, -d, 6, 5, 7, orange, slope);
-      if (d < 5350) {
+      if (d < finalGate + 211) {
         box(x + s * 23, 3290.6, -d, 2, 1, 20, cyan, slope);
         box(x + s * 98, 3290.5, -d, 6, 1, 26, 0x607599, slope);
       }
     }
   }
   // Rectangular enclosed sections use the same longitudinal bounds as collision.
-  for (const d of [674, 1849, 3259, 4669]) {
+  for (const d of [674, 1849, 3259, 4669, 5374, 6314]) {
     const z = -d,
       x = trenchX(d),
       depth = 128;
@@ -210,6 +212,9 @@ export function makeTrench(root, vertex) {
     [2510, 1],
     [3870, -1],
     [4550, 1],
+    [4880, 1],
+    [5650, -1],
+    [6420, 1],
   ]) {
     for (let j = 0; j < 5; j++) {
       const a = d - 90 + j * 38;
@@ -230,28 +235,36 @@ export function makeTrench(root, vertex) {
   }
   const emitters = [];
   for (const [i, d] of [
-    440, 1030, 1590, 2210, 2730, 3110, 3610, 4170, 4820,
+    440, 1030, 1590, 2210, 2730, 3110, 3610, 4170, 4820, 5280, 5850, 6240, 6750,
   ].entries()) {
     const side = i % 2 ? 1 : -1,
       x = trenchX(d) + side * 181;
     box(x, 3450, -d, 31, 48, 44, ink);
     box(x - side * 16, 3450, -d, 6, 32, 32, orange);
     box(x - side * 20, 3450, -d, 9, 19, 19, 0xffe4ae);
-    const pulse = new T.Mesh(
-      new T.SphereGeometry(6, 12, 8),
-      new T.MeshBasicMaterial({ color: 0xffe4a6 }),
-    );
-    pulse.scale.x = 2.8;
-    pulse.add(
-      new T.Mesh(
-        new T.SphereGeometry(8, 12, 8),
+    // The local +Y axis points along the bolt's travel.
+    const pulse = new T.Group();
+    pulse.rotation.z = (side * Math.PI) / 2;
+    function spike(radius, length, offset, color, opacity = 1, tail = false) {
+      const spike = new T.Mesh(
+        new T.ConeGeometry(radius, length, 8),
         new T.MeshBasicMaterial({
-          color: 0xff2946,
-          transparent: true,
-          opacity: 0.54,
+          color,
+          transparent: opacity < 1,
+          opacity,
+          depthWrite: opacity === 1,
+          blending: opacity < 1 ? T.AdditiveBlending : T.NormalBlending,
         }),
-      ),
-    );
+      );
+      spike.position.y = offset;
+      if (tail) spike.rotation.z = Math.PI;
+      pulse.add(spike);
+    }
+    spike(3.3, 23, 10, 0xfff7bf);
+    spike(3.3, 34, -18.5, 0xff724b, 1, true);
+    spike(6, 26, 11.5, 0xff183c, 0.74);
+    spike(6, 50, -26.5, 0xff1235, 0.58, true);
+    spike(10, 56, -29.5, 0xff0033, 0.18, true);
     root.add(pulse);
     emitters.push({ d, side, pulse, i });
   }
@@ -269,7 +282,7 @@ export function makeTrench(root, vertex) {
     new T.IcosahedronGeometry(23, 1),
     new T.MeshBasicMaterial({ color: 0x7effff, wireframe: true }),
   );
-  core.position.set(trenchX(5139), 3450, -5139);
+  core.position.set(trenchX(finalGate), 3450, -finalGate);
   core.add(
     new T.Mesh(
       new T.IcosahedronGeometry(11),
@@ -304,7 +317,7 @@ export function makeTrench(root, vertex) {
   function pulseX(e, t) {
     return trenchX(e.d) + e.side * (165 - phase(e, t) * 190);
   }
-  function draw(t, gate) {
+  function draw(t, gate, pos, pew) {
     const hit = gate.hit;
     const age = t - gate.hitTime;
     burst.visible = hit && age >= 0 && age < 1.5;
@@ -313,6 +326,17 @@ export function makeTrench(root, vertex) {
       burst.material.opacity = 1 - age / 1.5;
     }
     for (const e of emitters) {
+      const cycle = Math.floor((t + e.i * 0.67) / 2.6);
+      if (
+        !hit &&
+        pos &&
+        Math.abs(pos.z + e.d) < 255 &&
+        phase(e, t) < 0.15 &&
+        e.played !== cycle
+      ) {
+        e.played = cycle;
+        pew?.();
+      }
       e.pulse.visible = !hit && phase(e, t) < 1.84;
       e.pulse.position.set(pulseX(e, t), 3450, -e.d);
     }

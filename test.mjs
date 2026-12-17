@@ -44,7 +44,7 @@ try {
       parseInt(document.querySelector("#score").innerText) > 250,
   );
   console.log("First ring passed");
-  await p.keyboard.press("p");
+  await p.keyboard.press("Space");
   assert.equal(await p.$eval("#title", (e) => e.textContent), "Paused");
   await p.evaluate(() => (window.pad.buttons[0].pressed = true));
   await p.waitForSelector("#modal", { hidden: true });

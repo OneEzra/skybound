@@ -1945,3 +1945,163 @@ body:not(.duo):not(.flight):has(#garage:not([hidden])) .signal {
     gap: 8px;
   }
 }
+.landing-tag.far b,
+.flight #guide {
+  display: none;
+}
+.landing-tag.far svg {
+  width: 16px;
+  animation: none;
+}
+#guide {
+  background: #0b1d33dc;
+  border-radius: 12px;
+  padding: 0 14px;
+  height: 44px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#guide:hover {
+  background: #214969;
+}
+#info nav {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+#info nav button {
+  margin: 0;
+  padding: 10px 4px;
+  font-size: 14px;
+}
+#info nav button[aria-pressed="true"] {
+  background: var(--orange);
+}
+#info article div {
+  gap: 8px;
+}
+#info article b {
+  text-align: right;
+}
+#info p {
+  font-size: 14px;
+  margin: 10px 0;
+}
+#modal section {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#modal section:has(article) {
+  padding: 18px 22px;
+  width: min(450px, 94vw);
+}
+#modal section:has(article) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#modal section:has(article) #info {
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#info nav button {
+  justify-content: center;
+}
+@media (max-height: 540px) {
+  #modal section:has(article) {
+    width: min(710px, 95vw);
+    padding: 10px 18px;
+  }
+  #modal section:has(article) h1 {
+    font-size: 25px;
+    margin-bottom: 6px;
+  }
+  #info:has(article) {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    column-gap: 18px;
+    align-items: start;
+  }
+  #info nav {
+    grid-column: 1/-1;
+    margin-bottom: 4px;
+  }
+  #info article {
+    grid-row: 2/5;
+  }
+  #info article div {
+    font-size: 14px;
+    padding: 3px 0;
+  }
+  #info p {
+    font-size: 13px;
+    margin: 5px 0;
+  }
+  #modal section:has(article) #resume {
+    margin-top: 6px;
+    padding: 8px;
+  }
+  #guide {
+    height: 36px;
+  }
+}
+@media (max-width: 620px) {
+  body:not(.duo):not(.flight) #controller {
+    bottom: calc(15% + 132px);
+  }
+  #guide {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  #equipment {
+    padding: 0 9px;
+  }
+  .duo #guide {
+    position: absolute;
+    right: 0;
+    top: 40px;
+    height: 32px;
+  }
+}
+@media (max-width: 760px) and (max-height: 540px) {
+  body:not(.duo):not(.flight) #controller {
+    bottom: calc(4% + 114px);
+  }
+}
+
+@media (any-pointer: coarse) {
+  #touch {
+    position: absolute;
+    bottom: 4%;
+    left: 3%;
+    right: 3%;
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+  }
+  #touch button {
+    width: clamp(50px, 16vw, 75px);
+    height: 52px;
+    border-radius: 12px;
+    font-size: 14px;
+    touch-action: none;
+  }
+  #touch button:nth-child(3) {
+    margin-left: auto;
+  }
+  #touch button[data-key="roll"] {
+    background: #be4816ed;
+  }
+  .flight:not(.racing) #controller[data-signal="waiting"] {
+    display: none;
+  }
+  .flight:not(.racing) #footer {
+    bottom: calc(4% + 62px);
+  }
+  .flight:not(.racing) #approach {
+    bottom: calc(4% + 118px);
+    font-size: 11px;
+    padding: 6px;
+  }
+}

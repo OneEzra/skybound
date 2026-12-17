@@ -421,8 +421,8 @@ export function mixLevels(on, musicPercent) {
 export function radio(startAudio, setEffects) {
   const $ = (id) => document.getElementById(id);
   let choice = 0,
-    level = 36,
-    mix = 60,
+    level = 93,
+    mix = 93,
     on = false,
     bus,
     ctx,
@@ -432,8 +432,15 @@ export function radio(startAudio, setEffects) {
     const saved = JSON.parse(localStorage.getItem("skybound-radio"));
     if (saved && stations[saved.choice]) {
       choice = saved.choice;
-      level = saved.level;
-      if (Number.isFinite(saved.mix))
+      if (
+        Number.isFinite(saved.level) &&
+        (saved.version === 2 || saved.level !== 36)
+      )
+        level = saved.level;
+      if (
+        Number.isFinite(saved.mix) &&
+        (saved.version === 2 || saved.mix !== 60)
+      )
         mix = Math.max(0, Math.min(100, saved.mix));
     }
   } catch {}
@@ -465,12 +472,12 @@ export function radio(startAudio, setEffects) {
     try {
       localStorage.setItem(
         "skybound-radio",
-        JSON.stringify({ choice, level, mix }),
+        JSON.stringify({ version: 2, choice, level, mix }),
       );
     } catch {}
   }
   let hideTuning;
-  function play(enabled) {
+  function play(enabled, announce = true) {
     clearInterval(timer);
     if (bus) {
       const old = band,
@@ -507,7 +514,7 @@ export function radio(startAudio, setEffects) {
       timer = setInterval(queue, 100);
     }
     update();
-    if ($("radioBox").hidden) {
+    if (announce && $("radioBox").hidden) {
       clearTimeout(hideTuning);
       $("tuning").hidden = false;
       $("tuning").textContent = on ? "♫  " + stations[choice][0] : "Radio off";
@@ -545,7 +552,13 @@ export function radio(startAudio, setEffects) {
     level = Number(e.target.value);
     update();
   };
-  update();
+  play(true, false);
+  // Some browsers suspend Web Audio until a trusted user interaction.
+  function wake() {
+    if (ctx && ctx.state !== "running") ctx.resume();
+  }
+  for (const event of ["keydown", "pointerdown", "pointerup", "click"])
+    document.addEventListener(event, wake, { capture: true });
   return {
     toggle: () => play(!on),
     next: () => {

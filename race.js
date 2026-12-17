@@ -126,6 +126,7 @@ export function race({
       p.msg.textContent = "";
       p.panel.reset();
       p.landing.reset();
+      if (!preview) p.landing.open(terrain.sites);
       p.nearby.clear(region);
       p.flock.reset();
       gear(p.i, p.i ? mode2 : mode);
@@ -208,8 +209,9 @@ export function race({
       if (hit && elapsed > p.pulseUntil) {
         p.pulseUntil = elapsed + 1;
         p.speed *= 0.84;
-        p.bank += hit * 0.35;
-        toast(p, "Pulse hit · Slowing");
+        p.bank += hit * 0.62;
+        p.heading += hit * 0.065;
+        toast(p, "Pulse hit · Countersteer");
       }
     }
     for (const g of p.course) {
@@ -258,10 +260,6 @@ export function race({
         ding();
       }
     }
-    if (!p.landing.remaining.length && pos.z <= -4450) {
-      p.landing.unlock(terrain.sites);
-      toast(p, "Touch down before the amber line");
-    }
     const outcome = p.landing.step(pos, p.vy, p.heading);
     if (outcome === "late") return recover(p, "Late landing");
     if (outcome === "land") {
@@ -290,7 +288,7 @@ export function race({
     other.birds.visible = false;
     p.landingLayer.visible = true;
     other.landingLayer.visible = false;
-    terrain.draw(Math.max(0, elapsed), p.course.at(-1).userData);
+    terrain.draw(Math.max(0, elapsed), p.course.at(-1).userData, pos);
     if (!staging && !terrain.orbital) p.nearby.update(pos, p.time);
     p.flock.animate(p.time);
     cam.aspect = w / h;
@@ -433,7 +431,7 @@ export function race({
       p.stats.children[1].textContent =
         number(raceScore(p, first).total) + " pts";
       p.stats.children[2].textContent =
-        p.hits + "/22 rings  ·  " + p.time.toFixed(1) + " s";
+        p.hits + "/" + course.length + " rings  ·  " + p.time.toFixed(1) + " s";
 
       if (elapsed >= p.until) p.msg.textContent = "";
     }

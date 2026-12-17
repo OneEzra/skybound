@@ -1,3 +1,4 @@
+import { finalGate } from "./route.js";
 import { canyonId } from "./canyon.js";
 import { trenchId } from "./trench.js";
 import * as T from "three";
@@ -16,17 +17,17 @@ export function onStrip(x, z, s, margin = 0) {
 export function clearings(region) {
   if (region === canyonId)
     return [
-      { x: -305, z: -5920, y: 758 },
-      { x: 308, z: -6200, y: 825 },
+      { x: -305, z: -finalGate - 781, y: 758 },
+      { x: 308, z: -finalGate - 1061, y: 825 },
     ];
   if (region === trenchId)
     return [
-      { x: -166, z: -5920, y: 3290 },
-      { x: 166, z: -5920, y: 3290 },
+      { x: -166, z: -finalGate - 781, y: 3290 },
+      { x: 166, z: -finalGate - 781, y: 3290 },
     ];
   return [
-    { x: 245, z: -5920, y: [1360, 1410, 1300][region] },
-    { x: 825, z: -6220, y: [1850, 1870, 1790][region] },
+    { x: 245, z: -finalGate - 781, y: [1360, 1410, 1300][region] },
+    { x: -395, z: -finalGate - 1081, y: [1260, 1280, 1220][region] },
   ];
 }
 export function levelGround(x, z, h, sites) {
@@ -162,14 +163,14 @@ export function landingRun(
     }
     hint.hidden = true;
   }
-  function unlock(all) {
+  function open(all) {
     sites = all;
     sites.forEach((s, i) => {
       const m = markers[i];
       m.pad.position.set(s.x, s.y, s.z);
       m.pad.visible = true;
     });
-    hint.hidden = false;
+    hint.hidden = true;
   }
   function step(pos, vy, heading = 0) {
     if (vy > 0) return;
@@ -237,6 +238,9 @@ export function landingRun(
     if (!sites.length) return;
     cam.updateMatrixWorld();
     const readings = [];
+    hint.hidden = sites.every(
+      (s) => Math.hypot(s.x - pos.x, s.z - pos.z) > 1850,
+    );
     sites.forEach((s, i) => {
       const distance = Math.hypot(s.x - pos.x, s.z - pos.z);
       const delta = Math.round(pos.y - s.y);
@@ -246,6 +250,7 @@ export function landingRun(
           : (delta > 0 ? "↓" : "↑") + Math.abs(delta) + " m";
       readings.push(i + 1 + "  ·  " + Math.round(distance) + " m  " + guide);
       const { tag, cutoff } = markers[i];
+      tag.classList.toggle("far", distance > 2100);
       cutoff.visible = true;
       cutoff.position.z = -direction(heading) * limit;
       cutoff.rotation.z = direction(heading) === 1 ? Math.PI : 0;
@@ -266,7 +271,7 @@ export function landingRun(
   }
   reset();
   return {
-    unlock,
+    open,
     step,
     beginRoll,
     brake,

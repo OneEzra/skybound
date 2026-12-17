@@ -1,3 +1,4 @@
+import { finalGate } from "./route.js";
 import { trenchId } from "./trench.js";
 import { MathUtils } from "three";
 const clamp = MathUtils.clamp;
@@ -27,7 +28,8 @@ export function advance(p, dt, turn, pull, height) {
   // The levitation field keeps unpowered vehicles afloat in the trench.
   if (orbital) {
     lift = 0;
-    const align = pos.z > -5160 ? clamp((3450 - pos.y) * 0.44, -18, 18) : 0;
+    const align =
+      pos.z > -finalGate - 21 ? clamp((3450 - pos.y) * 0.44, -18, 18) : 0;
     target = pitch * [47, 32, 78][mode] + align * (1 - Math.abs(pitch));
   }
   vy += (target - vy) * dt * 2.3;

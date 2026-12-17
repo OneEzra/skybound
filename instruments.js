@@ -365,13 +365,26 @@ export function instruments(height, prefix = "") {
         );
       }
     }
-    sites.forEach((s, i) => {
+    const markers = sites.map((s) => {
       const dx = px(s.x) - 120,
         dy = py(s.z) - 120;
       const scale = Math.min(1, 103 / Math.max(1, Math.abs(dx), Math.abs(dy)));
 
+      return { x: dx * scale, y: dy * scale };
+    });
+    // Separate distant strips that project to the same map edge.
+    if (markers.length === 2) {
+      const [a, b] = markers;
+      if (Math.abs(a.x - b.x) < 22 && Math.abs(a.y - b.y) < 32) {
+        const mid = Math.max(-91, Math.min(91, (a.x + b.x) / 2));
+        const side = sites[0].x < sites[1].x ? -1 : 1;
+        a.x = mid + 12 * side;
+        b.x = mid - 12 * side;
+      }
+    }
+    markers.forEach(({ x, y }, i) => {
       map.save();
-      map.translate(120 + dx * scale, 120 + dy * scale);
+      map.translate(120 + x, 120 + y);
       map.fillStyle = "#092e28";
       map.fillRect(-10, -16, 20, 32);
       map.fillStyle = "#62ffb4";

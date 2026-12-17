@@ -56,7 +56,7 @@ vec3 sky(vec3 d){
 }
 `;
 const vertex = `varying vec3 pos; void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`;
-export function world(scene) {
+export function world(scene, pew) {
   const desert = { value: 0 },
     seconds = { value: 0 };
   let trench;
@@ -191,7 +191,7 @@ export function world(scene) {
         3130 + z * 0.47 + rough * 0.54 + d * (id === 1 ? 1.48 : 1.04);
       h = Math.min(
         h,
-        Math.max(580 + rough * 0.26, valley) + Math.max(0, -z - 5250) * 1.12,
+        Math.max(580 + rough * 0.26, valley) + Math.max(0, -z - 7130) * 1.12,
       );
       h = levelGround(x, z, Math.max(430, h), sites);
       heights[i] = h;
@@ -377,9 +377,9 @@ export function world(scene) {
     get orbital() {
       return region === trenchId;
     },
-    draw(time, gate) {
+    draw(time, gate, pos) {
       seconds.value = time;
-      trench?.draw(time, gate);
+      trench?.draw(time, gate, pos, pew);
     },
     strike(pos, time) {
       return trench?.strike(pos, time) || 0;

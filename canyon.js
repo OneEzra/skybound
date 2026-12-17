@@ -11,15 +11,20 @@ export function riverX(z) {
   return (
     (430 * Math.sin((d - 909) / 635) + 115 * Math.sin((d - 909) / 307)) *
       smooth(d, 390, 1280) *
-      (1 - smooth(d, 4620, 5620)) +
-    475 * Math.sin((d - 6480) / 620) * smooth(d, 6480, 7440)
+      (1 - smooth(d, 6270, 7290)) +
+    475 * Math.sin((d - 8360) / 620) * smooth(d, 8360, 9320)
   );
 }
 export function canyonGate(d) {
   return riverX(-d) + Math.sin((d - 909) / 174) * 58 * smooth(d, 950, 1350);
 }
 export function gateHeight(d) {
-  return rimLaunch - 0.269 * Math.min(d, 909) - 0.184 * Math.max(0, d - 909);
+  return (
+    rimLaunch -
+    0.269 * Math.min(d, 909) -
+    0.184 * Math.max(0, d - 909) +
+    0.097 * Math.max(0, d - 3729)
+  );
 }
 
 // Shelves overlooking the inner gorge, just off the racing line.
@@ -57,7 +62,7 @@ export function canyonHeight(x, z, noise) {
   const warp = bend * 440 + (noise(x / 217, z / 217) - 0.5) * 150 + detail;
   let r = Math.max(cut * 0.24, cut + inner * (warp - fans * 0.73));
   // A broader reach for the two riverside runways.
-  r *= 1 - 0.45 * smooth(-z, 4900, 5600) * (1 - smooth(-z, 6450, 7220));
+  r *= 1 - 0.45 * smooth(-z, 6780, 7480) * (1 - smooth(-z, 8330, 9100));
   const bench = (a, b) => smooth(r, a, b);
   let h =
     riverLevel +

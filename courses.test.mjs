@@ -26,7 +26,7 @@ for (const [x, z, y] of shelves) {
     "missing ledge goat",
   );
 }
-for (let d = 0; d <= 5139; d++) {
+for (let d = 0; d <= 7019; d++) {
   const p = { x: canyonGate(d), y: gateHeight(d), z: -d };
   assert.ok(
     terrain.height(p.x, p.z) < p.y - 18 &&
@@ -46,7 +46,7 @@ for (const mode of [0, 1, 2]) {
     vy: 0,
     pos: new T.Vector3(0, 3450, 0),
   };
-  for (let j = 0; j < 40000 && f.pos.z > -5150; j++) {
+  for (let j = 0; j < 65000 && f.pos.z > -7030; j++) {
     const look = f.speed * 1.2;
     const yaw = Math.atan2(trenchX(-f.pos.z + look) - f.pos.x, look);
     advance(
@@ -62,7 +62,7 @@ for (const mode of [0, 1, 2]) {
       "blocked banking path",
     );
   }
-  assert.ok(f.pos.z <= -5150);
+  assert.ok(f.pos.z <= -7030);
 }
 const code =
   readFileSync("game.js", "utf8").replaceAll(
@@ -88,6 +88,11 @@ window.visit=(id,d)=>{
   frame(last);
 }
 window.checkGates=()=>{
+ if(terrain.orbital){
+   pos.set(trenchX(440),3450,-440);heading=bank=pitch=0;time=.86;speed=128;
+   step(.01);
+   if(state!=="fly"||bank<.5||heading<.05||speed>115)throw Error("Missing pulse deflection")
+ }
  for(const g of course){
    if(!Number.isFinite(g.position.y)||terrain.height(g.position.x,g.position.z)>=g.position.y-g.scale.x||terrain.passes.some(p=>p.solid(g.position)))throw Error("Blocked ring "+course.indexOf(g))
  }
@@ -127,7 +132,7 @@ try {
   await page.addScriptTag({ content: script.outputFiles[0].text });
   for (const [id, depths] of [
     [3, [0, 300, 1560, 2320, 4100, 4980]],
-    [4, [0, 240, 610, 1220, 4840]],
+    [4, [0, 240, 610, 1220, 4840, 6790]],
     [0, [0]],
   ]) {
     for (const d of depths) {

@@ -128,6 +128,8 @@ export function rockPasses(land, id, height, material, noise) {
       [2789, 91, 128, "tunnel"],
       [3729, 85, 96, "arch"],
       [4669, 80, 93, "cleft"],
+      [5609, 86, 95, "arch"],
+      [6549, 78, 106, "tunnel"],
     ]) {
       const shear = (canyonGate(d - 45) - canyonGate(d + 45)) / 90;
       add(canyonGate(d), -d, gateHeight(d), w, depth, kind, shear);

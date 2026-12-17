@@ -6,13 +6,13 @@ Open **index.html** in a WebGL 2 browser. The game includes its graphics, fonts,
 
 Pick a course with the arrows at the bottom left. Use the gear tray or **Customize** to choose a wingsuit, hang glider or jet. Press **Space** or **A/B** on a controller to launch.
 
-Fly north down the valley. The 22 rings are optional. The closest remaining ring has a white outline on the map. Near the final stretch, two green landing markers appear even if you skipped every ring. The numbers below the pilot give the horizontal distance to each clearing and the altitude change to reach it. Start descending early if you're in the jet. Descend to within 8 m over the first 285 m of either 380 m runway for an assisted landing. Approach from either end. The amber line marks the start of the final 95 m. Touching down beyond it causes a crash in solo or a three-second reset in a race. A successful landing locks your time at touchdown, then brakes automatically for 3.6 seconds. You can fly past both and circle back.
+Fly north down the valley. The 30 rings are optional. The closest remaining ring has a white outline on the map. Both green landing strips are open from launch. The map shows both options throughout the flight. On approach, the small chevrons expand into labeled markers. The numbers below the pilot give the horizontal distance to each clearing and the altitude change to reach it. Start descending early if you're in the jet. Descend to within 8 m over the first 285 m of either 380 m runway for an assisted landing. Approach from either end. The amber line marks the start of the final 95 m. Touching down beyond it causes a crash in solo or a three-second reset in a race. A successful landing locks your time at touchdown, then brakes automatically for 3.6 seconds. You can fly past both and circle back.
 
 ## Courses
 
 - **Grand Canyon · Arizona** opens first. Follow the cyan rings down the Colorado River, through sandstone arches and around the bends. Watch for mountain goats along the banks and approach either of the two riverside runways. This is a compressed fictional course inspired by the Grand Canyon.
-- **Ion Rift** is one press to the right. Bank early at the amber chevrons. A levitation field keeps all three vehicles aloft through four enclosed conduits. Dodge the red energy pulses by climbing or diving. A hit slows you briefly. Fly through the pink core for 500 points and a burst of sparks, then descend to one of the two landing strips.
-- **Silver Alps**, **Ember Ridge** and **Glacier Bay** remain available with their original mountain routes.
+- **Ion Rift** is one press to the right. Bank early at the amber chevrons. A levitation field keeps all three vehicles aloft through six enclosed conduits. Dodge the red energy pulses by climbing or diving. A hit knocks you sideways and slows you briefly. Fly through the pink core for 500 points and a burst of sparks, then descend to one of the two landing strips.
+- **Silver Alps**, **Ember Ridge** and **Glacier Bay** each have a longer valley run to the two landing strips.
 
 ## Controls
 
@@ -27,12 +27,12 @@ Fly north down the valley. The 22 rings are optional. The closest remaining ring
 | Next station in flight | T | | Centered X on pad 1 or click right stick |
 | Toggle radio in flight | R | | Y on pad 1 |
 | Results | Space to retry | | A retries, B returns to launch |
-| Pause or resume | P or Escape | Space in a race | Plus, or Minus in a race |
+| Pause or resume | Space, P or Escape | Space | Plus, or Minus in a race |
 | Change player count before launch | M | | Y on pad 1 |
 | Change contact rule before launch | C | | Left trigger on pad 1 |
 | Change course | Bottom-left arrows | | D-pad left / right on pad 1 |
 
-Solo also accepts the arrow keys or touch buttons. For two controllers, focus the game and tap a shoulder button on each before launch. The lobby shows pad assignments. A gamepad can be combined with the other player's keyboard controls. A disconnected controller pauses a race. Button names assume a standard Switch-style browser mapping.
+Select **How to fly** before launch for keyboard, touch and controller instructions. Solo also accepts the arrow keys or touch buttons. Hold a turn and tap **Roll** with another finger. Hold **Dive** to accelerate and **Pull up** to slow down. For two controllers, focus the game and tap a shoulder button on each before launch. The lobby shows pad assignments. A gamepad can be combined with the other player's keyboard controls. A disconnected controller pauses a race. Button names assume a standard Switch-style browser mapping.
 
 ## Controller test
 
@@ -63,7 +63,7 @@ The highest total wins. An exact tie for first arrival awards both pilots the fi
 
 ## Skybound FM
 
-Player 1 controls the shared soundtrack. Use the music-note button, or press **R** for power, **T** for the next station, and **[** or **]** for volume. On controller 1, click the left stick for power and the right stick for station. D-pad up/down adjusts volume in flight. If a browser blocks sound until a click, click the radio control. The radio starts off and remembers the station, volume and mix. The crossfader starts at 40% effects and 60% music. Drag left for effects or right for music. The center gives both channels equal weight. Turning the radio off restores the normal effects level. The speaker in the gear tray toggles flight effects separately.
+Player 1 controls the shared soundtrack. Use the music-note button, or press **R** for power, **T** for the next station, and **[** or **]** for volume. On controller 1, click the left stick for power and the right stick for station. D-pad up/down adjusts volume in flight. The radio starts automatically. If the browser blocks autoplay, tap, click or press a key to enable sound. Defaults are 93% radio volume and a mix of 93% music and 7% effects. The game remembers station, volume and mix. Drag left for effects or right for music. The center gives both channels equal weight. Turning the radio off restores the normal effects level. The speaker in the gear tray toggles flight effects separately.
 
 - **Cloud Choir** layers soft wordless voices, harp-like plucks and sustained harmony.
 - **Switchback Jam** plays rolling banjo figures, guitar, bass and a shuffled drum beat.
@@ -79,4 +79,4 @@ The three original mountain ranges each cover roughly 21 × 21 km with nine rock
 
 ## Development
 
-Run npm ci and npm run build to regenerate index.html. npm start serves the game on http://127.0.0.1:4173. Run npm test for the browser smoke test. The additional test scripts are controller.test.mjs, terrain.test.mjs, geese.test.mjs, race.test.mjs, landing.test.mjs radio.test.mjs and courses.test.mjs. Run each with Node. Browser tests use Chrome on macOS. The split-screen input tests use simulated gamepads.
+Run npm ci and npm run build to regenerate index.html. npm start serves the game on http://127.0.0.1:4173. Run npm test for the browser smoke test. The additional test scripts are controller.test.mjs, controls.test.mjs, terrain.test.mjs, geese.test.mjs, race.test.mjs, landing.test.mjs radio.test.mjs and courses.test.mjs. Run each with Node. Browser tests use Chrome on macOS. The split-screen input tests use simulated gamepads.

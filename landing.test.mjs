@@ -28,13 +28,14 @@ function approach(gear=0,miss=false){
  home();choose(gear);launch()
  for(let i=0;i<14;i++)onRail(pos,gear,remaining=Math.max(0,remaining-.1),terrain.launchY);step(.05)
  if(remaining>0||pos.z>=0)throw Error("Launch failed")
+ if(landing.remaining.length!==2||course.length!==30)throw Error("missing runway or rings at launch")
  const order=course.slice()
- if(miss)order.splice(0,21)
+ if(miss)order.splice(0,order.length-1)
  for(const [i,g] of order.entries()){
    pos.copy(g.position)
    step(.01)
    if(state!=='fly'||hits!==i+1)throw Error('Blocked ring '+course.indexOf(g)+' for gear '+gear+' in range '+region+' '+state)
-   if(landing.remaining.length!==(pos.z<=-4450?2:0))throw Error('incorrect unlock')
+   if(landing.remaining.length!==2)throw Error('incorrect unlock')
  }
  heading=0;frame(last)
  for(const s of landing.remaining){
@@ -50,7 +51,7 @@ function approach(gear=0,miss=false){
 window.testResult=(site,gear)=>{
  approach(gear,true)
  const sites=landing.remaining
- pos.set(570,4050,-6600)
+ pos.set(570,4050,-8500)
  for(let i=0;i<100;i++)step(.01)
  if(state!=='fly'||landing.remaining.length!==2)throw Error('flyby ended run')
  const s=sites[site]
@@ -66,7 +67,7 @@ window.testResult=(site,gear)=>{
  if(speed!==0||!Number.isFinite(pos.y))throw Error("Did not stop")
  const result=[$('title').textContent,points,landing.number]
  primaryAction()
- if(state!=='fly'||hits!==0||landing.remaining.length||!$('approach').hidden)throw Error('restart failed')
+ if(state!=='fly'||hits!==0||landing.remaining.length!==2||!$('approach').hidden)throw Error('restart failed')
  return result
 }
 window.approach=()=>{
@@ -221,7 +222,7 @@ try {
     "Independent scoring, placement, all contact choices, one-pilot crash and zero rings passed",
   );
   console.log(
-    "All 22 rings, skipped ring recovery, flying past both sites and returning to either, restart passed across all modes and ranges",
+    "All 30 rings, skipped ring recovery, flying past both sites and returning to either, restart passed across all modes and ranges",
   );
 } finally {
   await browser.close();
