@@ -1,3 +1,4 @@
+import { ringOpacity } from "./route.js";
 import { firTier, masonry, forest } from "./alpineLight.js";
 import { alpineCoach } from "./vehicles.js";
 import * as T from "three";
@@ -50,9 +51,14 @@ function gatePass(g) {
 function addPass(part, girder, height, rand, parent) {
   const expert = new T.Mesh(
     new T.TorusGeometry(6.8, 0.33, 10, 64),
-    new T.MeshBasicMaterial({ color: 0x44ffea }),
+    new T.MeshBasicMaterial({
+      color: 0x44ffea,
+      transparent: true,
+      opacity: ringOpacity,
+    }),
   );
   expert.position.set(-42, glide(439), -439);
+  expert.userData.wreathRadius = expert.geometry.parameters.radius;
   parent.add(expert);
   for (let j = 0; j < 8; j++) {
     const a = (j * Math.PI) / 4;

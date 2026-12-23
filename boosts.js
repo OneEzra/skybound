@@ -1,3 +1,4 @@
+import { ringOpacity } from "./route.js";
 import * as T from "three";
 import { portHit, routeX, routeY } from "./port.js";
 import { trenchX } from "./trench.js";
@@ -26,9 +27,15 @@ export function thrust(age) {
 // Keep the aperture clear. The paired arrows match the minimap symbol.
 function boostRing() {
   const ring = new T.Group();
-  const violet = new T.MeshBasicMaterial({ color: 0x982bff });
+  const violet = new T.MeshBasicMaterial({
+    color: 0x982bff,
+    transparent: true,
+    opacity: ringOpacity,
+  });
   const white = new T.MeshBasicMaterial({
     color: 0xfff8ff,
+    transparent: true,
+    opacity: ringOpacity,
     side: T.DoubleSide,
   });
   const halo = new T.MeshBasicMaterial({

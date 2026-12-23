@@ -21,11 +21,25 @@ for (let id = 0; id < 3; id++) {
           );
     }
   }
-  if (id === 1 || id === 2)
+  if (id === 1 || id === 2) {
+    let rockShadows = 0,
+      firShadows = 0;
+    scene.traverse((mesh) => {
+      if (mesh.isInstancedMesh && mesh.castShadow) firShadows++;
+      if (mesh.material?.defines?.ALPINE !== id) return;
+      assert.equal(
+        mesh.material.uniforms.snowline.value,
+        id === 1 ? 3600 : 2310,
+      );
+      if (mesh.castShadow) rockShadows++;
+    });
+    assert.equal(rockShadows, terrain.passes.length);
+    assert.ok(firShadows > 0);
     assert.ok(
       terrain.passes.every((p) => ["arch", "cleft", "tunnel"].includes(p.kind)),
       "artificial mountain obstacle",
     );
+  }
   fauna.clear(id);
   const sightings = {};
   let count = 0;

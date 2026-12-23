@@ -8,6 +8,10 @@ Pick a course with the arrows at the bottom left. Use the gear tray or **Customi
 
 Fly north down the valley. The 30 rings are optional. The closest remaining ring has a white outline on the map. Both green landing strips are open from launch. The map shows both options throughout the flight. On approach, the small chevrons expand into labeled markers. The numbers below the pilot give the horizontal distance to each clearing and the altitude change to reach it. Start descending early if you're in the jet. Descend to within 8 m over the first 285 m of either 380 m runway for an assisted landing. Approach from either end. The amber line marks the start of the final 95 m. Touching down beyond it causes a crash in solo or a three-second reset in a race. A successful landing locks your time at touchdown, then brakes automatically for 3.6 seconds. You can fly past both and circle back.
 
+## Holiday Mode
+
+Before launch, open **Customize** and turn on **Holiday Mode**. For two players, use the flight controls button at the top right. The switch adds falling snow at launch and in flight, and decorates both players’ rings with evergreen wreaths, warm lights, holly, and silver bells. It stays set across courses and retries until you switch it off or reload the page. Scoring, boost speed, and ring openings stay the same.
+
 ## Boost rings
 
 In solo flight, follow the violet double arrows on the minimap. Fly through a purple boost ring heading down the course for 750 points. The four-second boost ramps up to double speed, holds it until 1.6 seconds, then fades smoothly back to normal. You can steer throughout. Each boost ring pays once per flight and its marker disappears when used. Checkpoints rewind boost ring use along with your score.
@@ -84,6 +88,7 @@ Player 1 controls the shared soundtrack. Use the music-note button, or press **R
 - **Cloud Choir** layers soft wordless voices, harp-like plucks and sustained harmony.
 - **Switchback Jam** plays rolling banjo figures, guitar, bass and a shuffled drum beat.
 - **Night Drive** uses detuned chords, arpeggios and electronic drums.
+- **Christmas Express** plays “Jingle Bells” and “Deck the Halls” with chimes, sleigh bells and plucked strings. Holiday Mode tunes in automatically and restores the previous station when switched off. Choosing a station yourself overrides that temporary selection. Radio power, mix and volume stay under your control.
 
 The original arrangements are synthesized locally with Web Audio. No music files or streaming account are needed.
 

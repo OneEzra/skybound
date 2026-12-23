@@ -1,3 +1,4 @@
+import { ringOpacity } from "./route.js";
 import { fleet, highwayTraffic, train as railTraffic } from "./vehicles.js";
 import { factory, factoryStart } from "./factory.js";
 import * as T from "three";
@@ -125,7 +126,10 @@ const routeX = (d, expert = false) =>
 const routeY = (d, expert = false) =>
   expert ? alternate(d, 1, mainY(d)) : mainY(d);
 let bonusRings = [];
+const roadEnd = factoryStart + 288;
 function roadX(d) {
+  if (d >= factoryStart)
+    return portX(d) + 80 * T.MathUtils.smoothstep(d, 5320, 5490);
   const sway =
     32 * Math.sin(d / 135) * (1 - T.MathUtils.smoothstep(d, 2300, 3050));
   const clearance = Math.min(
@@ -141,6 +145,12 @@ function roadX(d) {
 function roadY(d) {
   return glide(d) - 53 - 20 * T.MathUtils.smoothstep(d, 2120, 3100);
 }
+export function roadClearance(p) {
+  const d = -p.z;
+  if (d < -300 || d >= roadEnd || Math.abs(p.x - roadX(d)) >= 15)
+    return Infinity;
+  return p.y >= roadY(d) ? p.y - roadY(d) : Infinity;
+}
 function buildHighway(parent, box) {
   // Joined strips share endpoints, including along the bends and grade changes.
   const colors = new Map();
@@ -155,7 +165,29 @@ function buildHighway(parent, box) {
   const ink = 0x243441,
     cream = 0xd4d7c9,
     gold = 0xffbd50;
-  for (let d = -300; d < 8112; d += 6) {
+  for (let d = -300; d < roadEnd; d += 6) {
+    if (d >= factoryStart) {
+      // The bend hides the vehicle wrap point, even from road level.
+      strip(d, d + 6, -17, 17, 11.9, 0x172331);
+      for (const side of [-1, 1]) {
+        const edge = side * 16.8;
+        strip(d, d + 6, edge, edge, -6, 0x273549, 12);
+        strip(d, d + 6, side * 0.6, side * 0.6, 0, 0x192532, 12);
+        if ((d - factoryStart) % 18 === 0)
+          box(
+            roadX(d) + side * 8,
+            roadY(d) + 11.65,
+            d,
+            9,
+            0.25,
+            1.2,
+            cream,
+            false,
+            0,
+            true,
+          );
+      }
+    }
     strip(d, d + 6, -15, 15, 0, ink);
     strip(d, d + 6, -0.3, 0.3, 0.13, gold);
     for (const side of [-1, 1]) {
@@ -200,15 +232,17 @@ function buildHighway(parent, box) {
       new T.Mesh(g, new T.MeshStandardMaterial({ color, side: T.DoubleSide })),
     );
   }
-  const d = 8100,
-    x = roadX(d),
-    y = roadY(d);
-  box(x, y - 6, d, 43, 10, 68, ink, true);
-  box(x, y + 17, d, 46, 3, 64, 0xea642e, true);
-  for (const off of [-20, 0, 20])
-    box(x + off, y + 7, d, 2, 18, 60, cream, true);
-  box(x, y + 7, d + 28, 43, 18, 2, ink, true);
-  for (const s of [-1, 1]) box(x + 10 * s, y + 14, d - 32, 15, 0.8, 0.7, gold);
+  box(
+    roadX(factoryStart),
+    roadY(factoryStart) + 6,
+    factoryStart - 1,
+    1.4,
+    12,
+    5,
+    0x89949b,
+    true,
+  );
+  box(roadX(roadEnd), roadY(roadEnd) + 5, roadEnd, 34, 14, 2, 0x101825, true);
 }
 function flightFeatures(parent, box) {
   bonusRings = [];
@@ -217,9 +251,14 @@ function flightFeatures(parent, box) {
     for (const d of f.rings) {
       const ring = new T.Mesh(
         new T.TorusGeometry(10, 0.53, 8, 64),
-        new T.MeshBasicMaterial({ color: 0x20ffdc }),
+        new T.MeshBasicMaterial({
+          color: 0x20ffdc,
+          transparent: true,
+          opacity: ringOpacity,
+        }),
       );
       ring.position.set(routeX(d, true), routeY(d, true), -d);
+      ring.userData.wreathRadius = ring.geometry.parameters.radius;
       parent.add(ring);
       bonusRings.push({ d, ring, index: (d - 204) / 235, name: f.name });
     }
@@ -366,7 +405,9 @@ function addDistricts(parent, box, passage, rand) {
   });
   parent.add(grove);
   buildHighway(parent, box);
-  moves.push(highwayTraffic(parent, make, roadX, roadY));
+  const traffic = highwayTraffic(parent, make, roadX, roadY, roadEnd - 42);
+  trafficHit = traffic.hit;
+  moves.push(traffic);
   flightFeatures(parent, box);
   for (let d = 150; d < 3040; d += 48)
     for (const s of [-1, 1])
@@ -429,7 +470,7 @@ function addDistricts(parent, box, passage, rand) {
     for (let k = -5; k <= 5; k++) box(x, y + k * 12, d, 8, 1, 8, black);
     box(x - 70, y + 53, d, 0.7, 23, 0.7, black);
   }
-  factory(parent, box, inlet, outlet);
+  factory(parent, box, inlet, outlet, roadX(factoryStart));
   for (const d of [5609, 6079, 6549]) {
     const x = routeX(d),
       y = routeY(d);
@@ -703,6 +744,7 @@ const portFloor = (x, d) =>
           0.33 * Math.sin(d / 99 + x / 140) +
           0.19 * Math.cos(x / 73 - d / 61)),
   );
+export let trafficHit = () => false;
 let portHit = () => false,
   weather = () => {};
 function makePort(parent, scene) {
@@ -739,7 +781,13 @@ function makePort(parent, scene) {
       }
   }
   portHit = (p) =>
-    (-p.z < 8112 &&
+    (-p.z >= factoryStart &&
+      -p.z < roadEnd &&
+      Math.abs(p.y - roadY(-p.z) - 6) < 6 &&
+      (Math.abs(p.x - roadX(-p.z)) < 1.1 ||
+        Math.abs(Math.abs(p.x - roadX(-p.z)) - 16.8) < 0.65)) ||
+    (-p.z >= -300 &&
+      -p.z < roadEnd &&
       Math.abs(p.x - roadX(-p.z)) < 15 &&
       Math.abs(p.y - roadY(-p.z)) < 1.3) ||
     ridgeHit(p) ||

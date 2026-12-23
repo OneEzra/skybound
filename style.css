@@ -791,7 +791,59 @@ body:not(.flight) #compass,
   border-radius: 18px;
   z-index: 5;
   max-height: 78vh;
+  touch-action: pan-y;
   overflow: auto;
+}
+#holiday {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 10px;
+  margin-bottom: 14px;
+  font-weight: 700;
+  border-radius: 11px;
+  background: #ffffff0d;
+}
+#tray #holiday {
+  min-width: 218px;
+  margin-bottom: 8px;
+}
+#holiday svg {
+  width: 26px;
+  height: 26px;
+  stroke: none;
+}
+#holiday span {
+  margin-left: auto;
+  width: 40px;
+  padding: 3px;
+  border-radius: 20px;
+  background: #52647b;
+}
+#holiday span::after {
+  display: block;
+  content: "";
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px #0006;
+}
+#holiday[aria-checked="true"] {
+  background: #10604188;
+  border-color: #6be7ae99;
+}
+#holiday[aria-checked="true"] span {
+  background: #159960;
+}
+#holiday[aria-checked="true"] span::after {
+  margin-left: auto;
+}
+#holiday:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
 }
 .duo #editing {
   display: flex;

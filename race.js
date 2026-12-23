@@ -1,4 +1,6 @@
-import { showChoices, collectChoice, portHit } from "./port.js";
+import { ringOpacity } from "./route.js";
+import { grazing } from "./graze.js";
+import { showChoices, collectChoice, portHit, trafficHit } from "./port.js";
 import { recoveryPath, recoverySeconds } from "./recovery.js";
 import { onRail, runUp } from "./launch.js";
 import { migration } from "./geese.js";
@@ -57,6 +59,7 @@ export function race({
     return {
       i,
       model,
+      scrape: grazing(scene, terrain),
       paint: shop.bind(model),
       box,
       nearby,
@@ -131,6 +134,7 @@ export function race({
       p.resultBox.hidden = true;
       p.msg.textContent = "";
       p.panel.reset();
+      p.scrape.reset();
       p.landing.reset();
       if (!preview) p.landing.open(terrain.sites);
       p.nearby.clear(region);
@@ -147,11 +151,13 @@ export function race({
       p.model.visible = false;
       p.birds.visible = false;
       p.landingLayer.visible = false;
+      p.scrape.reset();
       p.landing.reset();
     }
     pilot.visible = true;
   }
   function finish(p, why) {
+    p.scrape.reset();
     p.result = why;
     p.recoverUntil = 0;
     if (why === "Landed") {
@@ -168,6 +174,7 @@ export function race({
   }
   function recover(p, reason = "Crash") {
     p.barrel.reset();
+    p.scrape.reset();
     p.reason = reason;
     const { start, heading } = recoveryPath(p, terrain);
     p.pos.copy(start);
@@ -204,6 +211,7 @@ export function race({
       ? ["arrowleft", "arrowright", "arrowup", "arrowdown"]
       : ["a", "d", "w", "s"];
     const [a, d, w, s] = letters.map((k) => Number(!!keys[k]));
+    p.scrape.begin(p.pos, dt);
     advance(p, dt, d - a || pad.turn, s - w || pad.pull, terrain.height);
     contact.drift(p, dt);
     p.barrel.step(p.pos, p.heading, dt);
@@ -229,7 +237,11 @@ export function race({
         toast(p, "+1,200 · " + b.name);
         ding();
       });
-      if (portHit(pos)) return recover(p);
+      if (
+        p.scrape.obstacle(p, portHit) ||
+        p.scrape.obstacle(p, trafficHit, "traffic")
+      )
+        return recover(p);
     }
     for (const g of p.course) {
       if (
@@ -259,7 +271,17 @@ export function race({
         pass.entered = 0;
         continue;
       }
-      if (pass.solid(pos)) return recover(p);
+      if (
+        terrain.height.region !== 5 &&
+        p.scrape.obstacle(
+          p,
+          pass.solid,
+          terrain.orbital || pass.gate || pass.kind === "rail"
+            ? "metal"
+            : "stone",
+        )
+      )
+        return recover(p);
       if (pass.done) continue;
       if (
         Math.abs(pos.x - pass.x - pass.shear * dz) >= pass.width * 1.13 ||
@@ -299,7 +321,7 @@ export function race({
       (terrain.height.region === 5 ? 11980 : 10400)
     )
       return finish(p, "Out of bounds");
-    if (pos.y - terrain.height(pos.x, pos.z) < 1.1) return recover(p);
+    if (p.scrape.ground(p, dt)) return recover(p);
   }
   function render(p) {
     const other = players[1 - p.i];
@@ -427,6 +449,7 @@ export function race({
       for (const part of g.children) {
         part.material.transparent = true;
         part.material.opacity =
+          ringOpacity *
           T.MathUtils.clamp((1200 - dist) / 580, 0, 1) *
           T.MathUtils.smoothstep(edge, 4, 14);
       }

@@ -98,6 +98,13 @@ try {
   await p.keyboard.press("ArrowRight");
   await p.keyboard.press("r");
   await p.click("#two");
+  await p.click("#options");
+  await p.click("#tray #holiday");
+  assert.equal(
+    await p.$eval("#holiday", (e) => e.getAttribute("aria-checked")),
+    "true",
+  );
+  await p.click("#options");
   await p.waitForSelector("#controller2[data-signal=ready]", { visible: true });
   await p.click("#controller2");
   await p.evaluate(() => {

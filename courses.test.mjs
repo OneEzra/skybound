@@ -28,8 +28,27 @@ for (const age of [0.1, 1, 2.8, 3.9, 4.2]) {
   assert.ok(Math.abs(thrust(age - start) - thrust(age)) < 1e-6);
   assert.equal(thrust(age + 0.4 - start), 1);
 }
-const terrain = world(new T.Scene());
+const scene = new T.Scene();
+const terrain = world(scene);
 terrain.generate(3);
+let reflectionMap;
+scene.traverse((mesh) => {
+  const uniforms = mesh.material?.uniforms;
+  if (uniforms?.terrainMap) reflectionMap = uniforms.terrainMap.value;
+});
+const { width, data } = reflectionMap.image;
+const half = (width - 1) / 2;
+function reflectedHeight(x, z) {
+  const i = ((half + z / 20) * width + half + x / 20) * 4;
+  return (256 * data[i] + data[i + 1]) / 10;
+}
+assert.equal(reflectedHeight(340, -6000), terrain.height(340, -6000));
+assert.ok(
+  reflectedHeight(140, -6540) > terrain.height(140, -6540),
+  "tunnel foundation missing from reflection",
+);
+let disposed = false;
+reflectionMap.addEventListener("dispose", () => (disposed = true));
 const bridge = terrain.passes.find((p) => p.gate?.name === "Footbridge");
 for (const side of [-1, 1]) {
   for (let a = 0; a < 1600; a++) {
@@ -65,6 +84,7 @@ for (let d = 0; d <= 7019; d++) {
   );
 }
 terrain.generate(4);
+assert.ok(disposed, "reflection map retained after leaving canyon");
 assert.ok(terrain.strike({ x: trenchX(440), y: 3450, z: -440 }, 0.87));
 for (const mode of [0, 1, 2]) {
   const f = {

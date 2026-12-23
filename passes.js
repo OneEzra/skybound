@@ -98,7 +98,9 @@ export function rockPasses(land, id, height, material, noise) {
             );
     }
     geo.setAttribute("shade", new T.BufferAttribute(sh, 1));
-    land.add(new T.Mesh(geo, material));
+    const outcrop = new T.Mesh(geo, material);
+    outcrop.castShadow = id === 1 || id === 2 || id === canyonId;
+    land.add(outcrop);
     const volume = field.slice();
     function solid(p) {
       const u = ((p.x - x) / w + 1) * half,

@@ -56,14 +56,55 @@ const banks = [
     [28, 52, 56, 59, 64],
   ],
 ];
+// Eighth-note slots in C major. Zero lets the preceding note ring out.
+const C = [36, 55, 60, 64],
+  F = [41, 57, 60, 65],
+  G = [43, 55, 59, 65],
+  Dm = [38, 57, 62, 65],
+  Am = [33, 57, 60, 64],
+  D7 = [38, 54, 57, 60];
+const jingle = [
+  [C, 76, 0, 76, 0, 76],
+  [C, 76, 0, 76, 0, 76],
+  [C, 76, 0, 79, 0, 72, 0, 74],
+  [C, 76],
+  [F, 77, 0, 77, 0, 77, 0, 77],
+  [C, 77, 0, 76, 0, 76, 0, 76, 76],
+];
+const holly = [
+  [C, 79, 0, 0, 77, 76, 0, 74],
+  [C, 72, 0, 74, 0, 76, 0, 72],
+  [G, 74, 76, 77, 74, 76, 0, 0, 74],
+  [C, 72, 0, 71, 0, 72],
+];
+const carols = [
+  ...jingle,
+  [G, 76, 0, 74, 0, 74, 0, 76],
+  [G, 74, 0, 0, 0, 79],
+  ...jingle,
+  [G, 79, 0, 79, 0, 77, 0, 74],
+  [C, 72],
+  ...holly,
+  ...holly,
+  [G, 74, 0, 0, 76, 77, 0, 74],
+  [C, 76, 0, 0, 77, 79, 0, 74],
+  [D7, 76, 78, 79, 81, 83, 0, 81],
+  [G, 79, 0, 78, 0, 79],
+  [C, 79, 0, 0, 77, 76, 0, 74],
+  [Am, 72, 0, 74, 0, 76, 0, 72],
+  [Dm, 81, 81, 81, 81, 79, 0, 0, 77],
+  [C, 76, 0, 74, 0, 72],
+];
+const christmas = 3;
 export const stations = [
   ["Cloud Choir", "Ambient · voices & harp", 68],
   ["Switchback Jam", "Acoustic · banjo & guitar", 103],
   ["Night Drive", "Synth pop · after dark", 117],
+  ["Christmas Express", "Carols · chimes & sleigh bells", 138],
 ];
 export function arrangement(ctx, output, station) {
   const bus = ctx.createGain();
-  bus.gain.value = [0.91, 1.5, 1.04][station];
+  bus.gain.value = [0.91, 1.5, 1.04, 1.42][station];
   bus.connect(output);
   const beat = 60 / stations[station][2],
     rate = ctx.sampleRate;
@@ -71,15 +112,15 @@ export function arrangement(ctx, output, station) {
     feedback = ctx.createGain(),
     echo = ctx.createGain();
   delay.delayTime.value = beat * 0.75;
-  feedback.gain.value = [0.36, 0.11, 0.28][station];
-  echo.gain.value = [0.21, 0.075, 0.16][station];
+  feedback.gain.value = [0.36, 0.11, 0.28, 0.105][station];
+  echo.gain.value = [0.21, 0.075, 0.16, 0.07][station];
   delay.connect(feedback).connect(delay);
   delay.connect(echo).connect(bus);
   const reverb = ctx.createConvolver(),
     wet = ctx.createGain();
   const ir = ctx.createBuffer(
     2,
-    Math.floor(rate * [3.2, 0.67, 1.8][station]),
+    Math.floor(rate * [3.2, 0.67, 1.8, 1.9][station]),
     rate,
   );
   for (let channel = 0; channel < 2; channel++) {
@@ -88,7 +129,7 @@ export function arrangement(ctx, output, station) {
       data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2.7;
   }
   reverb.buffer = ir;
-  wet.gain.value = [0.57, 0.13, 0.24][station];
+  wet.gain.value = [0.57, 0.13, 0.24, 0.28][station];
   reverb.connect(wet).connect(bus);
   const noise = ctx.createBuffer(1, Math.floor(rate * 0.6), rate);
   const samples = noise.getChannelData(0);
@@ -208,7 +249,63 @@ export function arrangement(ctx, output, station) {
     );
     if (banjo) tone(note + 24, t, 0.075, volume * 0.33, "triangle", 0.002, pan);
   }
+  function carol(index, t) {
+    if (index % 2) return;
+    const bar = Math.floor(index / 16),
+      slot = (index % 16) / 2;
+    const measure = carols[bar % carols.length];
+    const chord = measure[0],
+      note = measure[slot + 1];
+    const repeat = Math.floor(bar / carols.length) % 2;
+    // Alternating bass, offbeat plucks and soft, sustained harmony.
+    if (slot === 0 || slot === 4) {
+      tone(
+        chord[0] + (slot === 4 ? 7 : 0),
+        t,
+        beat * 1.75,
+        0.135,
+        "triangle",
+        0.014,
+        0,
+        510,
+      );
+      if (slot === 0)
+        for (let j = 1; j <= 3; j++)
+          tone(
+            chord[j],
+            t,
+            beat * 4.8,
+            0.032,
+            "triangle",
+            0.19,
+            (j - 2) * 0.52,
+            1150,
+            4,
+            0.53,
+          );
+    }
+    if (slot === 2 || slot === 6)
+      for (let j = 1; j <= 3; j++)
+        string(chord[j], t + j * 0.012, 0.032, -0.35);
+    if (repeat) string(chord[1 + (slot % 3)] + 12, t, 0.019, 0.46);
+    // Short metallic overtones and a second, quieter shake on the backbeat.
+    drum(t, "hat", slot % 2 ? 0.018 : 0.036);
+    if (slot % 2 === 0) {
+      for (const pitch of [95, 102, 108])
+        tone(pitch, t, 0.109, 0.009, "sine", 0.002, 0.38);
+      if (slot % 4 === 2) drum(t + 0.047, "hat", 0.022);
+    }
+    if (!note) return;
+    let length = 1;
+    while (slot + length < 8 && !measure[slot + length + 1]) length++;
+    const d = beat * (0.5 * length + 0.65);
+    tone(note, t, d, 0.094, "sine", 0.005, -0.08, 0, 0, 0.22);
+    tone(note + 12, t, d * 0.62, 0.032, "sine", 0.003, 0.16, 0, 4);
+    tone(note + 19, t, 0.19, 0.013, "sine", 0.002, -0.16, 0, 17);
+    tone(note - 12, t, d * 0.95, 0.045, "triangle", 0.035, 0.12, 1700, 0, 0.35);
+  }
   function tick(index, t) {
+    if (station === christmas) return carol(index, t);
     const bar = Math.floor(index / 16),
       step = index % 16,
       c = banks[station][bar % 16],
@@ -420,7 +517,8 @@ export function mixLevels(on, musicPercent) {
 }
 export function radio(startAudio, setEffects) {
   const $ = (id) => document.getElementById(id);
-  let choice = 0,
+  let previousStation = null,
+    choice = 0,
     level = 93,
     mix = 93,
     on = false,
@@ -472,7 +570,12 @@ export function radio(startAudio, setEffects) {
     try {
       localStorage.setItem(
         "skybound-radio",
-        JSON.stringify({ version: 2, choice, level, mix }),
+        JSON.stringify({
+          version: 2,
+          choice: previousStation ?? choice,
+          level,
+          mix,
+        }),
       );
     } catch {}
   }
@@ -523,14 +626,17 @@ export function radio(startAudio, setEffects) {
       }, 1900);
     }
   }
+  function tune(i) {
+    // A manual station change overrides temporary holiday tuning.
+    previousStation = null;
+    choice = i;
+    play(true);
+  }
   stations.forEach(([title, subtitle], i) => {
     const b = document.createElement("button");
     b.innerHTML =
       "<strong>" + title + "</strong><small>" + subtitle + "</small>";
-    b.onclick = () => {
-      choice = i;
-      play(true);
-    };
+    b.onclick = () => tune(i);
     $("stations").append(b);
   });
   $("radioButton").onclick = () => {
@@ -561,9 +667,18 @@ export function radio(startAudio, setEffects) {
     document.addEventListener(event, wake, { capture: true });
   return {
     toggle: () => play(!on),
-    next: () => {
-      choice = (choice + 1) % 3;
-      play(true);
+    next: () => tune((choice + 1) % stations.length),
+    holiday(enabled) {
+      if (enabled) {
+        if (choice === christmas) return;
+        previousStation = choice;
+        choice = christmas;
+      } else {
+        if (previousStation === null) return;
+        choice = previousStation;
+        previousStation = null;
+      }
+      play(on, on);
     },
     volume: (d) => {
       level = Math.min(100, Math.max(0, level + d));

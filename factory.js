@@ -11,7 +11,7 @@ const steel = 0x304057,
   zinc = 0x8898a1;
 
 // Longitudinal members follow the same grade as the flight path.
-export function factory(parent, box, inlet, outlet) {
+export function factory(parent, box, inlet, outlet, roadCenter) {
   const start = factoryStart;
   function run(x, h, w, height, a, b, color, solid = false) {
     const d = (a + b) / 2;
@@ -54,7 +54,36 @@ export function factory(parent, box, inlet, outlet) {
   // Main intake, striped jambs and the clerestory across the front.
   const y = glide(start);
   box(0, y + 93, start, 416, 46, 6, rust, true);
-  box(0, y - 60, start, 416, 44, 6, steel, true);
+  // The highway deck is 73 m below the flight line, under the production floor.
+  box(0, y - 49.5, start, 416, 23, 6, steel, true);
+  for (const side of [-1, 1]) {
+    const edge = roadCenter + side * 17;
+    box(
+      (edge + side * 208) / 2,
+      y - 71.5,
+      start,
+      208 - side * edge,
+      21,
+      6,
+      steel,
+      true,
+    );
+    box(edge, y - 67, start - 4, 1.6, 14, 3, zinc, true);
+    for (let j = 0; j < 6; j++)
+      box(edge, y - 72 + j * 2, start - 5.6, 1.6, 2, 0.4, j % 2 ? amber : iron);
+    const lane = roadCenter + side * 8;
+    box(lane, y - 60, start - 4, 16, 2, 3, zinc);
+    box(lane, y - 60, start - 5.6, 13, 0.5, 0.4, side > 0 ? cyan : rust);
+    sign(
+      side > 0 ? "INBOUND" : "EXIT",
+      lane,
+      -56.5,
+      start - 5,
+      14,
+      3,
+      "#ffce68",
+    );
+  }
   for (const side of [-1, 1]) {
     box(side * 136, y + 16, start, 144, 108, 6, steel, true);
     for (let i = 0; i < 8; i++) {

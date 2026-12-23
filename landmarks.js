@@ -142,6 +142,7 @@ function landmark(root, region, height) {
     mesh.setMatrixAt(j, m);
     mesh.setColorAt(j, new T.Color(c));
   });
+  mesh.castShadow = mesh.receiveShadow = region === 3;
   group.add(mesh);
   return {
     x,

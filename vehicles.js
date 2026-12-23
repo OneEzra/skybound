@@ -527,7 +527,7 @@ function roadLighting(headlights) {
   );
 }
 
-export function highwayTraffic(parent, make, roadX, roadY) {
+export function highwayTraffic(parent, make, roadX, roadY, loopEnd) {
   const traffic = [],
     shade = roadLighting(false),
     lit = roadLighting(true);
@@ -563,9 +563,20 @@ export function highwayTraffic(parent, make, roadX, roadY) {
         const contact = (offset ? shade : lit).clone();
         contact.scale.set(width, 1, length);
         contact.position.set(0, 0.044, -0.05);
+
+        const bounds = new T.Box3().setFromObject(vehicle).expandByScalar(0.3);
+        bounds.min.y = 0;
         vehicle.add(contact);
         parent.add(vehicle);
-        traffic.push({ vehicle, start, speed, lane, offset });
+        traffic.push({
+          vehicle,
+          start,
+          speed,
+          lane,
+          offset,
+          bounds,
+          inverse: new T.Quaternion(),
+        });
       }
       place(kind, 0, semi ? 8.1 : 6.48, semi ? 3.7 : 2.93);
       if (boat) place("boat trailer", 7.53, 9.55, 3.61);
@@ -579,11 +590,12 @@ export function highwayTraffic(parent, make, roadX, roadY) {
   const pose = new T.Matrix4();
   const point = (d, lane) =>
     new T.Vector3(roadX(d) + lane, roadY(d) + 0.034, -d);
-  return (time, viewers) => {
-    for (const { vehicle, start, speed, lane, offset } of traffic) {
-      const d = T.MathUtils.euclideanModulo(start + speed * time, 5280) - 90;
-      vehicle.visible =
-        d < 5170 && viewers.some((p) => Math.abs(d + p.z) < 720);
+  const local = new T.Vector3();
+  function update(time, viewers) {
+    for (const { vehicle, start, speed, lane, offset, inverse } of traffic) {
+      const d =
+        T.MathUtils.euclideanModulo(start + speed * time, loopEnd + 200) - 200;
+      vehicle.visible = viewers.some((p) => Math.abs(d + p.z) < 720);
       if (!vehicle.visible) continue;
       const dir = Math.sign(speed);
       const center = point(d, lane);
@@ -606,8 +618,22 @@ export function highwayTraffic(parent, make, roadX, roadY) {
       pose.makeBasis(right, up, forward.negate());
       vehicle.quaternion.setFromRotationMatrix(pose);
       vehicle.scale.setScalar(scale);
+      inverse.copy(vehicle.quaternion).invert();
     }
-  };
+  }
+  update.hit = (p) =>
+    traffic.some(
+      ({ vehicle, bounds, inverse }) =>
+        vehicle.visible &&
+        Math.abs(p.z - vehicle.position.z) < 18 &&
+        bounds.containsPoint(
+          local
+            .subVectors(p, vehicle.position)
+            .applyQuaternion(inverse)
+            .divideScalar(scale),
+        ),
+    );
+  return update;
 }
 
 // The Alpine express uses the same batched materials as road traffic.

@@ -1,7 +1,10 @@
+import { grazing } from "./graze.js";
+import { holidayRings } from "./holiday.js";
 import { mountainLight } from "./alpineLight.js";
 import { boostRings, boostBlur, boostStart, thrust } from "./boosts.js";
 import {
   portHit,
+  trafficHit,
   weather,
   showChoices,
   collectChoice,
@@ -14,7 +17,7 @@ import {
 import { alpineTick, glide, courseX, alpineGates } from "./alps.js";
 import { planMask, isSide, updateMask } from "./forkmap.js";
 import { flightGuide } from "./guide.js";
-import { ringCount, ringDistance } from "./route.js";
+import { ringCount, ringDistance, ringOpacity } from "./route.js";
 import { canyonId, canyonGate, gateHeight } from "./canyon.js";
 import { trenchX } from "./trench.js";
 import { signal, inputTest } from "./signal.js";
@@ -45,6 +48,7 @@ const fill = new T.HemisphereLight(0xfffaff, 0xadc6e3, 1.68);
 scene.add(light, fill);
 const sunlight = mountainLight(renderer, light, fill);
 let terrain = world(scene, pew, sunlight),
+  scrape = grazing(scene, terrain),
   pilot = new T.Group(),
   models = [0, 1, 2].map(gear);
 pilot.add(...models);
@@ -339,6 +343,15 @@ for (let i = 0; i < 48; i++) {
   course.push(g);
 }
 const allRings = course.slice();
+const holiday = holidayRings();
+let festive = false;
+$("holiday").onclick = () => {
+  festive = !festive;
+  $("holiday").setAttribute("aria-checked", festive);
+  if (festive) holiday.show(scene, allRings, boosts.gates);
+  else holiday.clear();
+  music.holiday(festive);
+};
 function setCourse() {
   const count = region === 5 ? 48 : ringCount;
   course.splice(0, course.length, ...allRings.slice(0, count));
@@ -512,6 +525,7 @@ function stage() {
 function players(two) {
   if (state !== "home") return;
   duo = two;
+  $(two ? "tray" : "garage").prepend($("holiday"));
   showTray(false);
   if (two) {
     secondMode ??= mode;
@@ -626,6 +640,7 @@ function retryCheckpoint() {
     p.entered = 0;
   });
   planNextSave(-pos.z);
+  scrape.reset();
   geese.reset();
   panel.reset();
   soloRoll.reset();
@@ -651,6 +666,7 @@ function reset() {
     pass.done = false;
   }
   landing.reset();
+  scrape.reset();
   geese.reset();
   panel.reset();
   soloRoll.reset();
@@ -681,11 +697,13 @@ function change(n) {
             ? "Orbital trench"
             : "Mountain range";
   $("name").textContent = ranges[region];
+  if (festive) holiday.clear();
   terrain.generate(region);
+  if (festive) holiday.show(scene, allRings, boosts.gates);
   light.color.set(
     terrain.orbital ? 0xc6e7ff : region === canyonId ? 0xffdbac : 0xffecd9,
   );
-  sunlight.enable(region === 0);
+  sunlight.setCourse(region);
   fauna.clear(region);
   reset();
   if (duo) stage();
@@ -1110,6 +1128,7 @@ onkeydown = (e) => {
     !$("radioBox").hidden
   )
     return;
+  if (k === " " && e.target === $("holiday")) return;
   if (k === " " || k.startsWith("arrow")) e.preventDefault();
   if (e.repeat) return;
   if (k === "escape" && !$("radioBox").hidden) {
@@ -1326,6 +1345,7 @@ function step(dt) {
   const turn = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) || pad.turn,
     pull = (keys.s ? 1 : 0) - (keys.w ? 1 : 0) || pad.pull;
   const flight = { pos, bank, pitch, heading, speed, vy, mode };
+  scrape.begin(pos, dt);
   const { agl, lift } = advance(
     flight,
     dt,
@@ -1385,10 +1405,17 @@ function step(dt) {
       );
       ding();
     }
+  function impact(solid, kind) {
+    Object.assign(flight, { heading, speed, vy });
+    const crash = scrape.obstacle(flight, solid, kind);
+    ({ heading, speed, vy } = flight);
+    return crash;
+  }
   if (region === 5) {
     tailwind(dt);
     flyChallenges();
-    if (portHit(pos)) return finish("Crashed");
+    if (impact(portHit) || impact(trafficHit, "traffic"))
+      return finish("Crashed");
   }
   if (
     region === 0 &&
@@ -1410,7 +1437,15 @@ function step(dt) {
       pass.entered = 0;
       continue;
     }
-    if (pass.solid(pos)) {
+    if (
+      region !== 5 &&
+      impact(
+        pass.solid,
+        terrain.orbital || pass.gate || pass.kind === "rail"
+          ? "metal"
+          : "stone",
+      )
+    ) {
       finish("Crashed");
       return;
     }
@@ -1446,6 +1481,7 @@ function step(dt) {
     points += 500;
     ding();
     soloRoll.reset();
+    scrape.reset();
     landing.beginRoll({ pos, mode, heading, speed, bank, pitch });
     toast("Touchdown · Braking");
     return;
@@ -1454,18 +1490,19 @@ function step(dt) {
     finish("Range complete");
     return;
   }
-  if (pos.y - terrain.height(pos.x, pos.z) < 1.1) {
-    if (
-      mode === 1 &&
-      vy > -8 &&
-      speed < 22 &&
-      !(region === canyonId && pos.y < 622)
-    ) {
-      points += 500;
-      finish("Safe landing");
-    } else finish("Crashed");
-    return;
+  if (
+    pos.y - terrain.height(pos.x, pos.z) < 1.1 &&
+    mode === 1 &&
+    vy > -8 &&
+    speed < 22 &&
+    !(region === canyonId && pos.y < 622)
+  ) {
+    points += 500;
+    return finish("Safe landing");
   }
+  Object.assign(flight, { heading, speed, vy });
+  if (scrape.ground(flight, dt)) return finish("Crashed");
+  ({ heading, speed, vy } = flight);
   if (boosts.fire(pos, heading)) {
     firedAt = boostStart(time, firedAt);
     points += 750;
@@ -1476,6 +1513,7 @@ function step(dt) {
 }
 let last = performance.now();
 function frame(now) {
+  if (festive) holiday.update(now);
   boosts.draw(pos, !duo);
   windLens();
   sectionHUD();
@@ -1634,7 +1672,9 @@ function frame(now) {
     g.children.forEach((c) => {
       c.material.transparent = true;
       c.material.opacity =
-        clamp((1200 - dist) / 580, 0, 1) * T.MathUtils.smoothstep(edge, 4, 14);
+        ringOpacity *
+        clamp((1200 - dist) / 580, 0, 1) *
+        T.MathUtils.smoothstep(edge, 4, 14);
     });
   }
   terrain.draw(time, course.at(-1).userData, pos);

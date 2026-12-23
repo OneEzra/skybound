@@ -1,5 +1,13 @@
 import * as T from "three";
 
+// The mountain and canyon courses share the same sun direction.
+const ranges = [
+  { snowline: 2730, sun: 0xffe1ba, sky: 0xb7d7ff, ground: 0xb4bed3 },
+  { snowline: 3600, sun: 0xffd198, sky: 0xc7d9fa, ground: 0xd8ac92 },
+  { snowline: 2310, sun: 0xfff2db, sky: 0xbadaff, ground: 0xb9d8ee },
+  { sun: 0xffd3a2, sky: 0xc0d6ff, ground: 0xf0aa76 },
+];
+
 // Follow the pilot with a local shadow map. Snap its centre to shadow texels
 // so the silhouette of a stationary tree doesn't creep across the snow.
 export function mountainLight(renderer, key, fill) {
@@ -27,13 +35,15 @@ export function mountainLight(renderer, key, fill) {
   shadow.normalBias = 0.18;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   return {
-    enable(on) {
+    setCourse(id) {
+      const range = ranges[id],
+        on = !!range;
       renderer.shadowMap.enabled = key.castShadow = on;
       key.intensity = on ? 3.45 : 2.65;
       fill.intensity = on ? 1.36 : 1.68;
-      fill.color.set(on ? 0xb7d7ff : 0xfffaff);
-      fill.groundColor.set(on ? 0xb4bed3 : 0xadc6e3);
-      if (on) key.color.set(0xffe1ba);
+      fill.color.set(range?.sky ?? 0xfffaff);
+      fill.groundColor.set(range?.ground ?? 0xadc6e3);
+      if (on) key.color.set(range.sun);
       else {
         key.position.set(7, 10, 4);
         key.target.position.setScalar(0);
@@ -103,14 +113,23 @@ function stone(noise) {
   return relief;
 }
 
-export function alpineSurface(common, noise, map, desert) {
+export function terrainSurface(
+  common,
+  noise,
+  map,
+  desert,
+  id,
+  fragment = alpineShader,
+) {
   return {
     lights: true,
+    defines: id < 3 ? { ALPINE: id } : {},
     uniforms: {
       ...T.UniformsUtils.clone(T.UniformsLib.lights),
       map: { value: map },
       desert,
       stone: { value: stone(noise) },
+      snowline: { value: ranges[id].snowline ?? 0 },
     },
     vertexShader: `
       #include <shadowmap_pars_vertex>
@@ -134,6 +153,25 @@ export function alpineSurface(common, noise, map, desert) {
       varying float sh;
       varying vec3 norm;
       uniform sampler2D stone;
+      float localShadow(){
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          vec4 sc=vDirectionalShadowCoord[0];
+          vec2 edge=abs(sc.xy-.5);
+          if(max(edge.x,edge.y)<.5){
+            DirectionalLightShadow s=directionalLightShadows[0];
+            float occlusion=getShadow(directionalShadowMap[0],s.shadowMapSize,1.,s.shadowBias,s.shadowRadius,sc);
+            return mix(occlusion,1.,smoothstep(.39,.5,max(edge.x,edge.y)));
+          }
+        #endif
+        return 1.;
+      }
+      ` +
+      fragment,
+  };
+}
+
+const alpineShader = `
+      uniform float snowline;
       void main(){
         vec3 ray=pos-cameraPosition;
         float dist=length(ray);
@@ -150,43 +188,64 @@ export function alpineSurface(common, noise, map, desert) {
         vec3 grain=texture2D(stone,(pos.xz+pos.y*vec2(.52,-.77))*.24).rgb;
         float grit=dot(vec3(a.b,b.b,c.b),w);
         vec3 relief=w.x*vec3(0.,a.g-.5,a.r-.5)+w.y*vec3(b.r-.5,0.,b.g-.5)+w.z*vec3(c.r-.5,c.g-.5,0.);
-        float line=pos.y-2730.+(drift-.5)*720.+(gully-.5)*370.;
+        float line=pos.y-snowline+(drift-.5)*720.+(gully-.5)*370.;
         float cover=N.y+clamp(line*.00033,-.38,.19)+.34*(grit-.5)+.36*(gully-.5)+.15*(grain.b-.5);
         float snow=smoothstep(.51,.65,cover)*smoothstep(-310.,65.,line);
         vec3 rock=mix(vec3(.16,.19,.235),vec3(.53,.465,.405),smoothstep(.13,.85,grit*.59+drift*.41));
+        #if ALPINE == 1
+          // Tilted iron-rich beds separated by cooler seams of exposed slate.
+          float beds=p.y*1.09+1.65*drift+.38*grit;
+          float band=fb(vec2(beds*3.6,(p.x-p.z)*.46));
+          float oxide=smoothstep(.23,.76,band*.36+drift*.39+grit*.25);
+          rock=mix(vec3(.30,.274,.269),vec3(.756,.46,.278),oxide);
+          rock*=.78+.42*band;
+        #elif ALPINE == 2
+          rock=mix(vec3(.115,.173,.239),vec3(.398,.495,.545),smoothstep(.18,.79,drift*.45+grit*.55));
+        #endif
         rock*=.43+.62*grit+.5*gully+.21*(grain.b-.5);
         vec3 meadow=mix(vec3(.067,.155,.125),vec3(.39,.44,.22),smoothstep(.29,.78,drift*.66+grit*.34));
-        rock=mix(rock,meadow,smoothstep(.55,.89,N.y)*(1.-smoothstep(2160.,2650.,pos.y)));
+        rock=mix(rock,meadow,smoothstep(.55,.89,N.y)*(1.-smoothstep(snowline-570.,snowline-80.,pos.y)));
         vec3 ice=mix(vec3(.72,.84,.94),vec3(.986,.99,1.),smoothstep(.14,.75,grit*.4+gully*.6));
+        #if ALPINE == 2
+          // Blue compressed ice along shaded gullies and beneath snow lips.
+          float frost=smoothstep(-250.,370.,line)*smoothstep(.14,.57,cover);
+          float vein=texture2D(stone,vec2(p.x+p.z,p.y*3.1+gully)).b;
+          float blue=frost*(1.-smoothstep(.38,.71,gully+.16*(vein-.5)));
+          rock=mix(rock,mix(vec3(.18,.40,.56),vec3(.69,.91,.98),vein),blue*.84);
+          ice=mix(ice,vec3(.65,.85,.96),blue*.48);
+        #endif
         vec3 surface=mix(rock,ice,snow);
         vec3 m=normalize(N-(relief+.21*vec3(grain.r-.5,0.,grain.g-.5))*mix(.92,.21,snow));
         // Broad cloud shadows break up long, uniformly lit slopes.
         float shade=sh*(.72+.28*smoothstep(.32,.55,fb((pos.xz-pos.y*vec2(1.69,-.86))*.0013)));
         float crust=texture2D(stone,p.xz*1.7+vec2(0.,drift)).b;
         surface*=1.+snow*(.115*(crust-.5)+.07*(grain.b-.5));
-        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-          vec4 sc=vDirectionalShadowCoord[0];
-          vec2 edge=abs(sc.xy-.5);
-          if(max(edge.x,edge.y)<.5){
-            DirectionalLightShadow s=directionalLightShadows[0];
-            float occlusion=getShadow(directionalShadowMap[0],s.shadowMapSize,1.,s.shadowBias,s.shadowRadius,sc);
-            shade*=mix(occlusion,1.,smoothstep(.39,.5,max(edge.x,edge.y)));
-          }
-        #endif
+        shade*=localShadow();
         float diffuse=max(0.,dot(m,sun))*shade;
-        vec3 ambient=vec3(.38,.515,.71)*(.57+.37*m.y+.16*gully);
-        vec3 color=surface*(ambient+vec3(.78,.597,.386)*pow(diffuse,.78));
+        vec3 bounce=vec3(.38,.515,.71), direct=vec3(.78,.597,.386);
+        #if ALPINE == 1
+          bounce=vec3(.51,.485,.52);
+          direct=vec3(.91,.65,.41);
+        #elif ALPINE == 2
+          bounce=vec3(.385,.55,.733);
+          direct=vec3(.73,.648,.536);
+        #endif
+        vec3 ambient=bounce*(.57+.37*m.y+.16*gully);
+        vec3 color=surface*(ambient+direct*pow(diffuse,.78));
         color+=vec3(.017,.028,.046);
         color+=snow*shade*.125*pow(max(dot(m,normalize(sun-ray/dist)),0.),22.);
         color= min(color,vec3(.78))+.22*(1.-exp(-max(color-.78,0.)*5.));
         if(pos.y<431.) color=vec3(.09,.4,.48)+.14*grit;
         vec3 haze=mix(vec3(.47,.65,.84),vec3(.93,.95,.98),smoothstep(2400.,10800.,dist));
+        #if ALPINE == 1
+          haze=mix(haze,vec3(.94,.674,.458),.29);
+        #elif ALPINE == 2
+          haze=mix(haze,vec3(.59,.831,.942),.24);
+        #endif
         color=mix(color,haze,1.-exp(-dist*.000154));
         if(dist>7700.)color=mix(color,sky(ray/dist),smoothstep(7700.,11980.,max(abs(pos.x),abs(pos.z))));
         gl_FragColor=vec4(color,1.);
-      }`,
-  };
-}
+      }`;
 
 // Each instanced tier has overlapping, drooping sprays rather than a
 // continuous conical skirt. The upper faces catch snow between the tips.

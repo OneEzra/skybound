@@ -21,6 +21,39 @@ try {
   });
   await p.setViewport({ width: 640, height: 380 });
   await p.goto(pathToFileURL(process.cwd() + "/index.html").href);
+  const holidayState = () =>
+    p.$eval("#holiday", (e) => e.getAttribute("aria-checked"));
+  const tuned = () => p.$eval("#radioButton", (e) => e.title);
+  const regular = await tuned();
+  assert.equal(await holidayState(), "false");
+  await p.click("#customize");
+  await p.click("#holiday");
+  assert.equal(await holidayState(), "true");
+  assert.equal(await tuned(), "Christmas Express");
+  await p.keyboard.press("Space");
+  assert.equal(await holidayState(), "false");
+  assert.equal(await tuned(), regular);
+  await p.keyboard.press("r");
+  await p.click("#holiday");
+  assert.equal(await tuned(), "Radio");
+  await p.keyboard.press("r");
+  assert.equal(await tuned(), "Christmas Express");
+  await p.keyboard.press("t");
+  await p.keyboard.press("t");
+  await p.click("#holiday");
+  assert.equal(await tuned(), "Switchback Jam");
+  await p.click("#holiday");
+  await p.keyboard.press("Escape");
+  await p.click("#next");
+  await p.click("#prev");
+  assert.equal(await holidayState(), "true");
+  assert.equal(await tuned(), "Christmas Express");
+  assert.equal(
+    await p.evaluate(
+      () => JSON.parse(localStorage.getItem("skybound-radio")).choice,
+    ),
+    1,
+  );
   await p.click("#equipment");
   await p.waitForSelector("#tray", { visible: true });
   await p.click("#modes button");
@@ -151,11 +184,17 @@ try {
   assert.ok(saves.boosted && saves.boostCount >= 5);
   assert.ok(saves.first > 459 && saves.first < 490);
   assert.ok(saves.restores && saves.clear && saves.reset);
-  assert.ok(saves.underpass > 4199 && saves.underpass < 4400 && saves.alternate);
+  assert.ok(
+    saves.underpass > 4199 && saves.underpass < 4400 && saves.alternate,
+  );
   assert.equal(saves.tunnel, saves.underpass);
   const result = await p.evaluate(() => window.sim());
   console.log("Hang glider landing:", result);
-  assert.equal(result[7], "Crashed", "The Colorado River is not a landing strip");
+  assert.equal(
+    result[7],
+    "Crashed",
+    "The Colorado River is not a landing strip",
+  );
   assert.deepEqual(result[5], ["Crashed", true]);
   assert.ok(result[6][0] && result[6][1] > 950);
   assert.equal(result[0], "Safe landing");

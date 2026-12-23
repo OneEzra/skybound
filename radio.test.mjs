@@ -1,4 +1,4 @@
-import { mixLevels } from "./radio.js";
+import { mixLevels, stations } from "./radio.js";
 import puppeteer from "puppeteer-core";
 import { build } from "esbuild";
 import assert from "node:assert/strict";
@@ -23,17 +23,32 @@ const browser = await puppeteer.launch({
 try {
   const page = await browser.newPage();
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < stations.length; i++) {
     const stats = await page.evaluate(async (i) => {
       const rate = 24000,
-        len = rate * 24;
+        duration = i === 3 ? 114 : 24,
+        len = rate * duration;
       const ctx = new OfflineAudioContext(2, len, rate);
       const bus = ctx.createGain();
       bus.gain.value = 0.8;
       bus.connect(ctx.destination);
       const track = window.compose(ctx, bus, i);
-      for (let j = 0; j * track.interval < 24; j++)
-        track.tick(j, j * track.interval);
+      // Schedule in short windows like the live radio, so long arrangements
+      // don't put thousands of future oscillators into the graph at once.
+      let j = 0;
+      function schedule(until) {
+        while (j * track.interval < until) {
+          track.tick(j, j * track.interval);
+          j++;
+        }
+      }
+      schedule(2);
+      for (let next = 1; next < duration - 1; next++) {
+        ctx.suspend(next).then(() => {
+          schedule(next + 2);
+          ctx.resume();
+        });
+      }
       const buf = await ctx.startRendering();
       let peak = 0,
         rms = 0,

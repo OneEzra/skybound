@@ -1,5 +1,5 @@
-import { alpineSurface } from "./alpineLight.js";
-import { makePort, portFloor } from "./port.js";
+import { terrainSurface, firTier, forest } from "./alpineLight.js";
+import { makePort, portFloor, roadClearance } from "./port.js";
 import {
   alpineFloor,
   terrace,
@@ -8,7 +8,14 @@ import {
   gatePass,
 } from "./alps.js";
 import { landmark } from "./landmarks.js";
-import { canyonHeight, canyonShader, canyonId, rimLaunch } from "./canyon.js";
+import {
+  canyonHeight,
+  canyonShader,
+  canyonMap,
+  riverStones,
+  canyonId,
+  rimLaunch,
+} from "./canyon.js";
 import { makeTrench, trenchHeight, trenchId, orbitalSky } from "./trench.js";
 import { clearings, levelGround, onStrip } from "./landing.js";
 import { rockPasses } from "./passes.js";
@@ -60,7 +67,9 @@ vec3 sky(vec3 d){
  if(desert<-.5)return mix(vec3(.12,.18,.28),vec3(.53,.62,.72),mix(.53,smoothstep(.23,.82,c),smoothstep(0.,.095,h)))*(1.-.46*h);if(desert>.5){
   col=mix(vec3(1.,.814,.66),vec3(.095,.39,.67),1.-exp(-h*5.));
   col+=vec3(.44,.24,.12)*pow(s,7.)+.9*pow(s,170.);
-  col=mix(col,vec3(1.,.935,.808),smoothstep(.57,.75,c)*smoothstep(.015,.16,h));
+  float cloud=fb(p*.69+vec2(3.2,2.1))+.28*(c-.5);
+  col=mix(col,mix(vec3(.82,.69,.64),vec3(1.,.941,.805),smoothstep(.38,.65,c)),smoothstep(.44,.72,cloud)*smoothstep(.015,.15,h));
+  col+=vec3(.75,.52,.26)*pow(s,1200.);
  }
  #ifdef ALPINE
    vec2 air=d.xz/(h+.055);
@@ -68,6 +77,12 @@ vec3 sky(vec3 d){
    float vapor=smoothstep(.43,.71,bank+.22*(c-.5))*smoothstep(.015,.19,h);
    vec3 cloud=mix(vec3(.71,.79,.91),vec3(1.,.978,.925),smoothstep(.39,.63,c));
    col=mix(col*vec3(.88,.95,1.),cloud,vapor);
+   #if ALPINE == 1
+     col=mix(col,vec3(1.,.722,.49),.54*exp(-h*6.));
+     col+=vec3(.28,.116,.038)*pow(s,4.);
+   #elif ALPINE == 2
+     col=mix(col,vec3(.70,.895,1.),.28*exp(-h*2.));
+   #endif
    col+=vec3(1.,.86,.57)*(.18*pow(s,31.)+.8*pow(s,1500.));
  #endif
  return col;
@@ -77,7 +92,7 @@ const vertex = `varying vec3 pos; void main(){pos=(modelMatrix*vec4(position,1.)
 export function world(scene, pew, sunlight) {
   const desert = { value: 0 },
     seconds = { value: 0 };
-  let trench;
+  let trench, riverMap;
   let skybox = new T.Mesh(
     new T.SphereGeometry(31000, 32, 16),
     new T.ShaderMaterial({
@@ -112,8 +127,22 @@ export function world(scene, pew, sunlight) {
           heights[k + size] * (1 - u) +
           heights[k + 1] * (1 - v);
   }
+  const foliage = new Map();
+  function brush({ x, y, z }) {
+    const bin = foliage.get(Math.floor(z / 20));
+    return bin?.some(
+      (t) =>
+        Math.abs(t.x - x) < 8 &&
+        y > t.y &&
+        y < t.y + t.h &&
+        Math.hypot(t.x - x, t.z - z) < 1 + 0.24 * (t.y + t.h - y),
+    );
+  }
   let sites = [];
   function generate(id) {
+    foliage.clear();
+    riverMap?.dispose();
+    riverMap = null;
     sites = clearings(id);
     region = id;
     height.region = id;
@@ -121,8 +150,8 @@ export function world(scene, pew, sunlight) {
     skybox.material.fragmentShader =
       id === trenchId
         ? common + orbitalSky
-        : id === 0
-          ? "#define ALPINE\n" + skyShader
+        : id < 3
+          ? "#define ALPINE " + id + "\n" + skyShader
           : skyShader;
     skybox.material.needsUpdate = true;
     scene.fog?.color.set(
@@ -132,6 +161,7 @@ export function world(scene, pew, sunlight) {
       if (o) {
         scene.remove(o);
         o.traverse((m) => {
+          if (m.isInstancedMesh) m.dispose();
           m.geometry?.dispose();
           m.material?.dispose();
         });
@@ -254,60 +284,36 @@ export function world(scene, pew, sunlight) {
       shade[i] = 1 - Math.min(1, Math.max(0, (occ - 0.52) * 6));
     }
     geo.setAttribute("shade", new T.BufferAttribute(shade, 1));
-    land = new T.Mesh(
-      geo,
-      new T.ShaderMaterial(
-        id === 0
-          ? alpineSurface(common, noise, tex, desert)
-          : {
-              uniforms: {
-                map: { value: tex },
-                desert,
-                seconds,
-                line: { value: [2790, 3600, 2310, 0, 0, 0][id] },
-                warm: { value: id === 1 ? 1 : 0 },
-              },
-              vertexShader:
-                "attribute float shade;varying float sh;varying vec3 norm;" +
-                vertex.replace("pos=", "sh=shade;norm=normal;pos="),
-              fragmentShader:
-                id === canyonId
-                  ? common + canyonShader
-                  : common +
-                    `
- varying float sh;varying vec3 norm;uniform float line,warm;
+    let surface;
+    if (id === canyonId) {
+      surface = terrainSurface(common, noise, tex, desert, id, canyonShader);
+      Object.assign(surface.uniforms, {
+        seconds,
+        terrainMap: { value: null },
+        gridScale: { value: 1 / (size * step) },
+      });
+    } else if (id < 3) surface = terrainSurface(common, noise, tex, desert, id);
+    else
+      surface = {
+        uniforms: {
+          map: { value: tex },
+          desert,
+          seconds,
+        },
+        vertexShader: vertex,
+        fragmentShader:
+          common +
+          `
  void main(){
- vec3 d=normalize(pos-cameraPosition);float dist=distance(pos,cameraPosition);
- vec2 p=pos.xz+pos.y*vec2(.21,.14);
- float grit=fb(p*.069),g=fb(p*.011),b=fb(pos.xz*.0024);
- vec3 faceNormal=normalize(cross(dFdx(pos),dFdy(pos)));
- vec3 m=normalize(mix(norm,faceNormal,.32)+vec3(grit-.5,0.,g-.5)*.47);
- float slope=m.y;
- float l=max(0.,dot(m,sun))*sh;
- float snow=smoothstep(.57,.69,slope+.18*(g-.5)+.58*(grit-.5)+clamp((pos.y-line+540.*(b-.5))/1700.,-.7,.21))*smoothstep(line-490.,line+80.,pos.y+(g-.5)*480.+(b-.5)*800.);
- vec3 rock=mix(vec3(.255,.26,.28),vec3(.54,.425,.335),warm)*(.19+.9*grit+.48*g+.31*(fb(p*.22+vec2(0.,pos.y*.25))-.5));
- vec3 grass=mix(vec3(.065,.165,.135),vec3(.52,.56,.285),smoothstep(.29,.75,b*.8+grit*.2));
- rock=mix(rock,grass,smoothstep(.56,.86,slope)*(1.-smoothstep(line-530.,line+80.,pos.y+g*245.)));
- if(dist<340.){
-   vec2 soil=pos.xz+pos.y*vec2(.74,-.32);
-   float grains=fb(soil*2.6)*.65+n(soil*16.)*.35;
-   rock*=1.+(grains-.5)*1.08*(1.-smoothstep(20.,340.,dist));
-   rock+=vec3(.22,.19,.09)*smoothstep(.52,.76,grains)*smoothstep(.5,.95,slope)*(1.-smoothstep(55.,200.,dist));
- }
- vec3 base=mix(rock,vec3(.96,.981,1.),snow);
- if(desert<-.5){float sea=1.-smoothstep(341.,345.,pos.y);vec3 tint=mix(mix(vec3(.10,.12,.16),vec3(.10,.22,.16)*(.35+grit+g),smoothstep(2750.,3050.,pos.y)),vec3(.025,.095,.16)+vec3(.055)*grit,sea);gl_FragColor=vec4(mix(tint,vec3(.31,.40,.52),smoothstep(500.,3500.,dist)),1.);return;}
- vec3 color=base*(vec3(.43,.56,.75)*(.62+.4*slope)+vec3(.89,.72,.51)*pow(l,.76));
- color+=vec3(.017,.031,.05);
- if(pos.y<431.)color=vec3(.09,.4,.48)+.14*grit;
- float fog=1.-exp(-dist*.000125);
- vec3 haze=mix(vec3(.48,.681,.87),vec3(.94,.96,1.),smoothstep(2800.,12000.,dist));
- color=mix(color,haze,fog);
- color=mix(color,sky(d),smoothstep(8250.,11980.,max(abs(pos.x),abs(pos.z))));
- gl_FragColor=vec4(color,1.);
+   float dist=distance(pos,cameraPosition);
+   vec2 p=pos.xz+pos.y*vec2(.21,.14);
+   float grit=fb(p*.069),g=fb(p*.011);
+   float sea=1.-smoothstep(341.,345.,pos.y);
+   vec3 tint=mix(mix(vec3(.10,.12,.16),vec3(.10,.22,.16)*(.35+grit+g),smoothstep(2750.,3050.,pos.y)),vec3(.025,.095,.16)+vec3(.055)*grit,sea);
+   gl_FragColor=vec4(mix(tint,vec3(.31,.40,.52),smoothstep(500.,3500.,dist)),1.);
  }`,
-            },
-      ),
-    );
+      };
+    land = new T.Mesh(geo, new T.ShaderMaterial(surface));
     // Separate bounding boxes let the camera cull mountains behind the pilot.
     const material = land.material;
     land = new T.Group();
@@ -352,13 +358,20 @@ export function world(scene, pew, sunlight) {
       return;
     }
     passes = rockPasses(land, id, height, material, noise);
-    if (id === canyonId) passes.push(landmark(land, id, height));
+    if (id === canyonId) {
+      riverMap = canyonMap(heights, shade, size, step, passes);
+      material.uniforms.terrainMap.value = riverMap;
+      passes.push(landmark(land, id, height));
+      riverStones(land, height, noise);
+    }
     if (id === 0) {
       alpineVillage(land, height);
       passes.push(...alpineGates.map(gatePass));
     }
     scene.add(land);
     if (id === canyonId) return;
+    const branches = [];
+    const tree = new T.Object3D();
     let pts = [],
       cols = [];
     for (let i = 0; i < 145000; i++) {
@@ -375,7 +388,40 @@ export function world(scene, pew, sunlight) {
       if (sites.some((s) => onStrip(x, z, s, 38))) continue;
       let h = 10 + rand() * 22,
         r = h * 0.2;
+      const crown = { x, y, z, h };
+      for (
+        let k = Math.floor((z - 8) / 20);
+        k <= Math.floor((z + 8) / 20);
+        k++
+      ) {
+        if (!foliage.has(k)) foliage.set(k, []);
+        foliage.get(k).push(crown);
+      }
       const tint = 0.55 + rand() * 0.6;
+      // Keep the existing tree positions and runway buffers. Use layered
+      // branches near the mountain routes and simple silhouettes far away.
+      const detailed =
+        (id === 1 || id === 2) && Math.abs(x - 520 * Math.sin(z / 1100)) < 810;
+      if (detailed) {
+        const green = new T.Color(
+          id === 1 ? 0x34563a : 0x21483e,
+        ).multiplyScalar(tint);
+        for (let k = 0; k < 5; k++) {
+          const angle = x * 1.38 + z * 0.57 + k * 2.41;
+          const span = r * (1.12 - 0.175 * k);
+          tree.position.set(x, y + h * (0.27 + 0.145 * k), z);
+          tree.scale.set(span, 0.36 * h, span);
+          tree.rotation.y = angle;
+          tree.updateMatrix();
+          branches.push([tree.matrix.clone(), green]);
+          if (id === 2 && k > 0 && y + 155 * Math.sin(angle) > 1670) {
+            tree.position.y += h * 0.021;
+            tree.scale.multiplyScalar(0.91);
+            tree.updateMatrix();
+            branches.push([tree.matrix.clone(), 0xe0eef7]);
+          }
+        }
+      }
       for (const [u, v] of [
         [1, 0],
         [0, 1],
@@ -393,6 +439,7 @@ export function world(scene, pew, sunlight) {
           z,
         );
         for (let a = 0; a < 3; a++) cols.push(0.068, 0.039, 0.022);
+        if (detailed) continue;
         for (let layer = 0; layer < 4; layer++) {
           const foot = y + h * (0.115 + layer * 0.182);
           const span = r * (1 - layer * 0.185);
@@ -414,6 +461,7 @@ export function world(scene, pew, sunlight) {
         }
       }
     }
+    if (branches.length) forest(land, firTier(), branches);
     let tg = new T.BufferGeometry();
     tg.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
     tg.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
@@ -425,6 +473,10 @@ export function world(scene, pew, sunlight) {
   }
   return {
     generate,
+    brush,
+    deckClearance(p) {
+      return region === 5 ? roadClearance(p) : Infinity;
+    },
     get launchY() {
       return region === canyonId ? rimLaunch : 3450;
     },
@@ -432,7 +484,7 @@ export function world(scene, pew, sunlight) {
       return region === trenchId;
     },
     draw(time, gate, pos) {
-      if (region === 0) sunlight?.follow(pos);
+      if (region <= canyonId) sunlight?.follow(pos);
       seconds.value = time;
       trench?.draw(time, gate, pos, pew);
     },
