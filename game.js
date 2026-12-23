@@ -2,7 +2,7 @@ import { flightGuide } from "./guide.js";
 import { ringCount, ringDistance } from "./route.js";
 import { canyonId, canyonGate, gateHeight } from "./canyon.js";
 import { trenchX } from "./trench.js";
-import { signal } from "./signal.js";
+import { signal, inputTest } from "./signal.js";
 import { launchDeck, onRail, runUp } from "./launch.js";
 import { radio } from "./radio.js";
 import { designs, paintShop } from "./paint.js";
@@ -12,7 +12,7 @@ import { landingRun } from "./landing.js";
 import { wildlife } from "./wildlife.js";
 import { instruments } from "./instruments.js";
 import { migration } from "./geese.js";
-import { controller } from "./controller.js";
+import { controller, scanControllers } from "./controller.js";
 import * as T from "three";
 import { world } from "./world.js";
 import { gear } from "./gear.js";
@@ -732,18 +732,18 @@ function testPads() {
   pause();
   keys = {};
   $("padTest").showModal();
+  diagnostics.reset();
 }
+const diagnostics = inputTest($("padTest"));
 const indicators = [signal(0, testPads), signal(1, testPads)];
 const readPad = controller(),
   readSecond = controller(1);
 let slots = [null, null],
   pads = [];
 function devices() {
-  let devices;
-  try {
-    devices = Array.from(navigator.getGamepads?.() || []);
-  } catch {}
-  const found = (devices ?? []).filter((p) => p?.connected).map((p) => p.index);
+  const { devices, error } = scanControllers();
+  const found = devices.filter((p) => p?.connected).map((p) => p.index);
+  if ($("padTest").open) diagnostics.update(found.length, error);
   if (!duo || slots.every((id) => !found.includes(id)))
     slots = [found[0] ?? null, found[1] ?? null];
   else {
@@ -752,7 +752,9 @@ function devices() {
       if (!slots.includes(id) && slots.includes(null))
         slots[slots.indexOf(null)] = id;
   }
-  return [readPad(slots[0], devices), readSecond(slots[1], devices)];
+  const inputs = [readPad(slots[0], devices), readSecond(slots[1], devices)];
+  if (error) for (const input of inputs) input.unavailable = true;
+  return inputs;
 }
 let pad = { turn: 0, pull: 0 };
 function pollPad() {

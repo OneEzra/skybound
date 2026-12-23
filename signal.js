@@ -116,3 +116,79 @@ export function signal(slot, openTest) {
     return title + " · " + detail;
   };
 }
+
+// Listen only in the test dialog. Keep no typed text or input history.
+export function inputTest(dialog) {
+  const status = dialog.querySelector("#scanStatus");
+  const events = dialog.querySelector("#keyStatus");
+  const advice = dialog.querySelector("#scanAdvice");
+  let key, focusMoves, clicks, steering;
+  const labels = {
+    ArrowLeft: "←",
+    ArrowRight: "→",
+    ArrowUp: "↑",
+    ArrowDown: "↓",
+    Tab: "Tab",
+    Enter: "Enter",
+    " ": "Space",
+    w: "W",
+    a: "A",
+    s: "S",
+    d: "D",
+  };
+  const set = (element, value) => {
+    if (element.textContent !== value) element.textContent = value;
+  };
+  dialog.addEventListener("keydown", (e) => {
+    if (!dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!Object.hasOwn(labels, e.key)) return;
+    key = labels[e.key];
+    if (e.key.startsWith("Arrow") || /^[wasd]$/.test(e.key)) steering = true;
+  });
+  dialog.addEventListener("focusin", () => {
+    if (dialog.open) focusMoves++;
+  });
+  dialog.querySelector("#navProbe").addEventListener("click", () => clicks++);
+  return {
+    reset() {
+      key = "None";
+      focusMoves = clicks = 0;
+      steering = false;
+    },
+    update(count, error) {
+      set(
+        status,
+        (error || (count === 1 ? "1 gamepad" : count + " gamepads")) +
+          " · " +
+          (window.isSecureContext ? "Secure context" : "Insecure context") +
+          " · " +
+          (document.hasFocus() ? "Page focused" : "Page inactive"),
+      );
+      set(
+        events,
+        "Last control key · " +
+          key +
+          "　 Focus moves · " +
+          focusMoves +
+          "　 Test clicks · " +
+          clicks,
+      );
+      set(
+        advice,
+        !document.hasFocus()
+          ? "Click Center to focus the test."
+          : !window.isSecureContext
+            ? "Open the game over HTTPS or localhost."
+            : error
+              ? "Try opening the game directly in a new browser tab. Reads retry automatically."
+              : count
+                ? "Check the axes and buttons below. Use Map to set the face buttons."
+                : steering
+                  ? "Keyboard steering detected. Try solo flight with the stick. It shares the keyboard controls."
+                  : key !== "None" || focusMoves || clicks
+                    ? "Menu activity only. Check for a keyboard or mouse profile in your controller software."
+                    : "No signal yet. Try A or B, then reconnect one controller directly.",
+      );
+    },
+  };
+}

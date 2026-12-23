@@ -250,9 +250,20 @@
     <dialog id="padTest" aria-labelledby="testHeading">
       <h1 id="testHeading">Controller test</h1>
       <p>
-        Move the sticks or press any button. Choose Map to teach the four face
-        buttons in order. Game controls are suspended during this test.
+        Use only the controller. Press a shoulder button, then move the stick
+        left and right. Watch for a gamepad, arrow keys or a moving highlight.
+        Flight controls are paused.
       </p>
+      <div id="inputCheck">
+        <strong id="scanStatus"></strong>
+        <div id="navProbe" aria-label="Menu navigation test">
+          <button type="button">Left</button
+          ><button type="button" autofocus>Center</button
+          ><button type="button">Right</button>
+        </div>
+        <div id="keyStatus"></div>
+        <div id="scanAdvice"></div>
+      </div>
       <div class="reports">
         <article id="padReport0">
           <h2>Player 1</h2>
@@ -265,7 +276,7 @@
           <div class="buttons"></div>
         </article>
       </div>
-      <form method="dialog"><button autofocus>Done</button></form>
+      <form method="dialog"><button>Done</button></form>
     </dialog>
     <script>
       /*game*/

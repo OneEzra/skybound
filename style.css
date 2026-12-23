@@ -2112,3 +2112,37 @@ body:not(.duo):not(.flight):has(#garage:not([hidden])) .signal {
     padding: 6px;
   }
 }
+#inputCheck {
+  padding: 14px 16px;
+  background: #142f49;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+#scanStatus {
+  color: #80e1ff;
+}
+#navProbe {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+#padTest #navProbe button {
+  background: #071e34;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  padding: 8px;
+}
+#padTest #navProbe button:focus {
+  outline: 2px solid #ffae70;
+  background: #793613;
+}
+#keyStatus {
+  font-size: 14px;
+  color: #fff1da;
+}
+#scanAdvice {
+  margin-top: 6px;
+  font-size: 14px;
+  color: #cad9eb;
+}

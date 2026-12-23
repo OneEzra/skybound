@@ -31,7 +31,10 @@ try {
       buttons: Array.from({ length: 17 }, () => ({ pressed: false })),
     }));
     Object.defineProperty(navigator, "getGamepads", {
-      value: () => window.pads,
+      value: () => {
+        if (window.blocked) throw new DOMException("Denied", "SecurityError");
+        return window.waiting ? [] : window.pads;
+      },
     });
   });
   await p.setViewport({ width: 1440, height: 810 });
@@ -54,6 +57,32 @@ try {
         down,
       );
   };
+  await p.evaluate(() => (window.waiting = true));
+  await p.waitForSelector("#controller[data-signal=waiting]");
+  await p.click("#controller");
+  const expectText = (selector, text) =>
+    p.waitForFunction(
+      (sel, part) => document.querySelector(sel).textContent.includes(part),
+      { timeout: 6000 },
+      selector,
+      text,
+    );
+  await expectText("#scanStatus", "0 gamepads");
+  await p.keyboard.press("Tab");
+  await expectText("#scanAdvice", "Menu activity");
+  await p.keyboard.press("ArrowLeft");
+  await expectText("#scanAdvice", "Keyboard steering");
+  await p.evaluate(() => (window.blocked = true));
+  await expectText("#scanStatus", "access blocked");
+  await p.evaluate(() => {
+    window.blocked = false;
+    window.waiting = false;
+  });
+  await expectText("#scanStatus", "2 gamepads");
+  await p.click("#padTest form button");
+  console.log(
+    "Menu focus, arrow keys and recovery from blocked gamepad access passed",
+  );
   await p.click("#radioButton");
   assert.equal(await p.$eval("#power", (e) => e.textContent), "On");
   assert.equal(await p.$eval("#volume", (e) => e.value), "93");

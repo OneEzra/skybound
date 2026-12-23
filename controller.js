@@ -3,23 +3,16 @@ export function controller(slot = 0) {
   let mapping, storageKey;
 
   let previous = [],
-    connected = null,
-    available = typeof navigator.getGamepads === "function";
+    connected = null;
 
   const axis = (v) =>
     Math.abs(v || 0) < 0.15 ? 0 : (Math.sign(v) * (Math.abs(v) - 0.15)) / 0.85;
   function read(deviceIndex, devices) {
-    let pad;
-    try {
-      if (available)
-        pad = (devices ?? Array.from(navigator.getGamepads())).find(
-          (p) =>
-            p?.connected &&
-            (deviceIndex === undefined || p.index === deviceIndex),
-        );
-    } catch {
-      available = false;
-    }
+    const scan = devices ? { devices } : scanControllers();
+    const pad = scan.devices.find(
+      (p) =>
+        p?.connected && (deviceIndex === undefined || p.index === deviceIndex),
+    );
     const lost = connected !== null && !pad;
     const input = {
       turn: 0,
@@ -31,7 +24,7 @@ export function controller(slot = 0) {
     if (!pad) {
       connected = null;
       previous = [];
-      input.unavailable = !available;
+      input.unavailable = !!scan.error;
       return input;
     }
     const id = pad.id + pad.index;
@@ -86,4 +79,21 @@ export function controller(slot = 0) {
     return input;
   }
   return read;
+}
+
+// Read both slots from a single snapshot. A failed read can recover next frame.
+export function scanControllers() {
+  try {
+    if (typeof navigator.getGamepads !== "function")
+      return { devices: [], error: "Gamepad API unavailable" };
+    return { devices: Array.from(navigator.getGamepads()) };
+  } catch (e) {
+    return {
+      devices: [],
+      error:
+        e.name === "SecurityError"
+          ? "Gamepad access blocked"
+          : "Gamepad read failed",
+    };
+  }
 }

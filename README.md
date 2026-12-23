@@ -36,6 +36,8 @@ Select **How to fly** before launch for keyboard, touch and controller instructi
 
 ## Controller test
 
+Click the controller badge. With the test open, use only the controller. Check the gamepad count and the status above the test buttons. Move the stick and press a shoulder button. If the gamepad count stays at zero, check **Last control key** for arrows or WASD, which can steer in solo. **Focus moves** and **Test clicks** show menu activity, which by itself cannot steer the plane. A mouse or keyboard can also produce these events. The test shows only the most recent recognized control key while the dialog is open. If access is blocked, try the direct HTTPS game URL outside any embedded preview. The game retries failed reads automatically.
+
 In split screen the lower-left badge belongs to P1 and the lower-right badge to P2. Amber means the browser has no controller in that slot. Green means connected. A bright outline and a button number or direction show live input. The last input stays visible briefly after release.
 
 Click either badge or choose **Test controllers** from the race pause menu. The panel shows both browser device names, live axis values and numbered buttons. Face buttons show their letter assignments. If the letters are wrong, click **Map A B X Y** under the affected controller and press A, B, X and Y in order. The browser saves the mapping per player and device name. Other button numbers start at 1. Raw means the browser supplies a device-specific layout. Try the sticks and buttons without triggering game commands. Select **Done** or Esc to leave the test. A running race stays paused.
