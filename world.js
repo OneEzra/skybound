@@ -1,3 +1,12 @@
+import { makePort, portFloor } from "./port.js";
+import {
+  alpineFloor,
+  terrace,
+  alpineVillage,
+  alpineGates,
+  gatePass,
+} from "./alps.js";
+import { landmark } from "./landmarks.js";
 import { canyonHeight, canyonShader, canyonId, rimLaunch } from "./canyon.js";
 import { makeTrench, trenchHeight, trenchId, orbitalSky } from "./trench.js";
 import { clearings, levelGround, onStrip } from "./landing.js";
@@ -47,7 +56,7 @@ vec3 sky(vec3 d){
  vec2 p=d.xz/(h+.035)*vec2(1.1,1.55);
  float c=fb(p+fb(p*3.)*.65)*.81+fb(p*6.)*.19;
  col=mix(col,vec3(1.,.99,.965),smoothstep(.475,.69,c)*smoothstep(.005,.085,h));
- if(desert>.5){
+ if(desert<-.5)return mix(vec3(.12,.18,.28),vec3(.53,.62,.72),mix(.53,smoothstep(.23,.82,c),smoothstep(0.,.095,h)))*(1.-.46*h);if(desert>.5){
   col=mix(vec3(1.,.814,.66),vec3(.095,.39,.67),1.-exp(-h*5.));
   col+=vec3(.44,.24,.12)*pow(s,7.)+.9*pow(s,170.);
   col=mix(col,vec3(1.,.935,.808),smoothstep(.57,.75,c)*smoothstep(.015,.16,h));
@@ -99,7 +108,7 @@ export function world(scene, pew) {
     sites = clearings(id);
     region = id;
     height.region = id;
-    desert.value = id === canyonId ? 1 : 0;
+    desert.value = id === 5 ? -1 : id === canyonId ? 1 : 0;
     skybox.material.fragmentShader =
       id === trenchId ? common + orbitalSky : skyShader;
     skybox.material.needsUpdate = true;
@@ -119,7 +128,7 @@ export function world(scene, pew) {
     if (id === trenchId) {
       land = new T.Group();
       trench = makeTrench(land, vertex);
-      passes = trench.passes;
+      passes = [...trench.passes, landmark(land, id, height)];
       scene.add(land);
       return;
     }
@@ -163,6 +172,11 @@ export function world(scene, pew) {
       const x = a.getX(i),
         z = a.getZ(i),
         X = x + id * 32245;
+      if (id === 5) {
+        heights[i] = levelGround(x, z, portFloor(x, -z), sites);
+        a.setY(i, heights[i]);
+        continue;
+      }
       if (id === canyonId) {
         heights[i] = levelGround(x, z, canyonHeight(x, z, noise), sites);
         a.setY(i, heights[i]);
@@ -193,6 +207,7 @@ export function world(scene, pew) {
         h,
         Math.max(580 + rough * 0.26, valley) + Math.max(0, -z - 7130) * 1.12,
       );
+      if (id === 0) h = alpineFloor(x, z, terrace(x, z, h));
       h = levelGround(x, z, Math.max(430, h), sites);
       heights[i] = h;
       a.setY(i, h);
@@ -222,7 +237,7 @@ export function world(scene, pew) {
           map: { value: tex },
           desert,
           seconds,
-          line: { value: [2790, 3600, 2310, 0][id] },
+          line: { value: [2790, 3600, 2310, 0, 0, 0][id] },
           warm: { value: id === 1 ? 1 : 0 },
         },
         vertexShader:
@@ -253,6 +268,7 @@ export function world(scene, pew) {
    rock+=vec3(.22,.19,.09)*smoothstep(.52,.76,grains)*smoothstep(.5,.95,slope)*(1.-smoothstep(55.,200.,dist));
  }
  vec3 base=mix(rock,vec3(.96,.981,1.),snow);
+ if(desert<-.5){float sea=1.-smoothstep(341.,345.,pos.y);vec3 tint=mix(mix(vec3(.10,.12,.16),vec3(.10,.22,.16)*(.35+grit+g),smoothstep(2750.,3050.,pos.y)),vec3(.025,.095,.16)+vec3(.055)*grit,sea);gl_FragColor=vec4(mix(tint,vec3(.31,.40,.52),smoothstep(500.,3500.,dist)),1.);return;}
  vec3 color=base*(vec3(.43,.56,.75)*(.62+.4*slope)+vec3(.89,.72,.51)*pow(l,.76));
  color+=vec3(.017,.031,.05);
  if(pos.y<431.)color=vec3(.09,.4,.48)+.14*grit;
@@ -302,7 +318,17 @@ export function world(scene, pew) {
         );
         land.add(new T.Mesh(tile, material));
       }
+    if (id === 5) {
+      passes = makePort(land, scene);
+      scene.add(land);
+      return;
+    }
     passes = rockPasses(land, id, height, material, noise);
+    if (id > 0) passes.push(landmark(land, id, height));
+    else {
+      alpineVillage(land, height);
+      passes.push(...alpineGates.map(gatePass));
+    }
     scene.add(land);
     if (id === canyonId) return;
     let pts = [],

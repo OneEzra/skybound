@@ -1,3 +1,4 @@
+import { crossings, courseX, glide, railway } from "./alps.js";
 import { canyonId, canyonGate, gateHeight } from "./canyon.js";
 import * as T from "three";
 import { MarchingCubes } from "three/addons/objects/MarchingCubes.js";
@@ -138,8 +139,25 @@ export function rockPasses(land, id, height, material, noise) {
     return passes;
   }
   const shift = [0, 40, -16][id];
-  add(34 + shift, -909, 3205, 93, 65, "arch", -0.22);
-  add(-627, -1849, 2950, 62, 104, "cleft", 0.12);
+  if (id !== 0) {
+    add(34 + shift, -909, 3205, 93, 65, "arch", -0.22);
+    add(-627, -1849, 2950, 62, 104, "cleft", 0.12);
+  } else
+    for (const d of crossings) {
+      passes.push({
+        x: courseX(d),
+        y: glide(d),
+        z: -d,
+        width: 35,
+        depth: 26,
+        kind: "rail",
+        shear: 0,
+        solid(p) {
+          const q = railway(-p.z);
+          return Math.abs(p.x - q.x) < 5 && p.y > q.y - 11 && p.y < q.y + 1;
+        },
+      });
+    }
   add(-139, -2789, 2699, 75, 143, "tunnel", -0.28);
   add(46, -3729, Math.max(1920, height(46, -3729) + 165), 55, 80, "arch", 0.22);
   add(

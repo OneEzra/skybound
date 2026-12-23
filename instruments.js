@@ -1,3 +1,4 @@
+import { plotForks, targetRing } from "./forkmap.js";
 import { canyonId, riverLevel } from "./canyon.js";
 import { trenchId } from "./trench.js";
 const tau = Math.PI * 2;
@@ -289,6 +290,7 @@ export function instruments(height, prefix = "") {
     terrain(map, pos, fresh);
     const px = (x) => 120 + (x - pos.x) / 10,
       py = (z) => 120 + (z - pos.z) / 10;
+    if (height.region === 5) plotForks(map, px, py, course, pos);
     const tail = path.at(-1);
     if (!tail || Math.hypot(tail.x - pos.x, tail.z - pos.z) > 20)
       path.push({ x: pos.x, z: pos.z });
@@ -313,6 +315,7 @@ export function instruments(height, prefix = "") {
         nearest = g;
       }
     }
+    if (nearest && height.region === 5) nearest = targetRing(nearest, course);
     if (nearest) {
       const dx = px(nearest.position.x) - 120,
         dy = py(nearest.position.z) - 120;

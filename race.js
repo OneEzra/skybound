@@ -1,3 +1,4 @@
+import { showChoices, collectChoice, portHit } from "./port.js";
 import { recoveryPath, recoverySeconds } from "./recovery.js";
 import { onRail, runUp } from "./launch.js";
 import { migration } from "./geese.js";
@@ -119,6 +120,11 @@ export function race({
       p.pos.set(p.i ? 5 : -5, terrain.launchY, 0);
       p.model.visible = true;
       p.passes = terrain.passes.map((t) => ({ ...t, done: false, entered: 0 }));
+      p.course = course.map((g) => ({
+        position: g.position,
+        scale: g.scale,
+        userData: {},
+      }));
       p.course.forEach((g, k) => {
         g.userData = { hit: false, bonus: course[k].userData.bonus };
       });
@@ -214,6 +220,17 @@ export function race({
         toast(p, "Pulse hit · Countersteer");
       }
     }
+    if (terrain.height.region === 5) {
+      collectChoice(pos, p.course, (b, gate) => {
+        gate.userData.hitTime = elapsed;
+        p.hits++;
+        if (gate.userData.bonus) p.gold++;
+        p.points += 1200;
+        toast(p, "+1,200 · " + b.name);
+        ding();
+      });
+      if (portHit(pos)) return recover(p);
+    }
     for (const g of p.course) {
       if (
         !g.userData.hit &&
@@ -255,8 +272,13 @@ export function race({
         pass.entered = Math.sign(dz);
       if (pass.entered * dz < -pass.depth * 1.13) {
         pass.done = true;
-        p.points += 500;
-        toast(p, "+500  Passage");
+        p.points += pass.gate?.points || 500;
+        toast(
+          p,
+          pass.gate
+            ? "+" + pass.gate.points + " · " + pass.gate.name
+            : "+500  Passage",
+        );
         ding();
       }
     }
@@ -272,7 +294,10 @@ export function race({
       p.until = Infinity;
       return;
     }
-    if (Math.max(Math.abs(pos.x), Math.abs(pos.z)) > 10400)
+    if (
+      Math.max(Math.abs(pos.x), Math.abs(pos.z)) >
+      (terrain.height.region === 5 ? 11980 : 10400)
+    )
       return finish(p, "Out of bounds");
     if (pos.y - terrain.height(pos.x, pos.z) < 1.1) return recover(p);
   }
@@ -387,6 +412,7 @@ export function race({
       marker.style.setProperty("--arrow", Math.atan2(top, left) + "rad");
     }
     terrain.skybox.position.copy(cam.position);
+    if (terrain.height.region === 5) showChoices(pos, p.course);
     for (const [i, g] of course.entries()) {
       const dist = pos.distanceTo(g.position);
       g.visible = !p.course[i].userData.hit && dist < 1200;

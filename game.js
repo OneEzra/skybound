@@ -1,3 +1,16 @@
+import {
+  portHit,
+  weather,
+  showChoices,
+  collectChoice,
+  bonusRings,
+  forks,
+  routeX,
+  routeY,
+  bump,
+} from "./port.js";
+import { alpineTick, glide, courseX, alpineGates } from "./alps.js";
+import { planMask, isSide, updateMask } from "./forkmap.js";
 import { flightGuide } from "./guide.js";
 import { ringCount, ringDistance } from "./route.js";
 import { canyonId, canyonGate, gateHeight } from "./canyon.js";
@@ -69,9 +82,10 @@ const names = ["Wingsuit", "Hang glider", "Jet"],
     "Glacier Bay",
     "Grand Canyon",
     "Ion Rift",
+    "Port Meridian",
   ];
 let mode = 0,
-  region = canyonId,
+  region = 5,
   state = "home",
   keys = {},
   time,
@@ -292,7 +306,7 @@ for (let i = -45; i <= 45; i++) {
 }
 const ringGeo = new T.TorusGeometry(1, 0.039, 12, 96),
   inner = new T.TorusGeometry(0.955, 0.008, 6, 96);
-for (let i = 0; i < ringCount; i++) {
+for (let i = 0; i < 48; i++) {
   let g = new T.Group();
   g.userData.bonus = i % 5 === 4;
   g.add(
@@ -316,7 +330,11 @@ for (let i = 0; i < ringCount; i++) {
   scene.add(g);
   course.push(g);
 }
+const allRings = course.slice();
 function setCourse() {
+  const count = region === 5 ? 48 : ringCount;
+  course.splice(0, course.length, ...allRings.slice(0, count));
+  for (let j = count; j < 48; j++) allRings[j].visible = false;
   let ratio = sink[mode] / cruise[mode];
   course.forEach((g, i) => {
     let d = ringDistance(i),
@@ -351,6 +369,22 @@ function setCourse() {
       -d,
     );
     const pass = terrain.passes.find((p) => p.z === -d);
+    if (region === 5) {
+      g.position.set(routeX(d), routeY(d), -d);
+      r = pass ? 12 : 18;
+    }
+    if (region === 0 && d < 2789) {
+      g.position.set(courseX(d), glide(d), -d);
+      const gate = alpineGates.find((k) => k.d === d);
+      if (gate) {
+        r = gate.r - 2;
+        g.position.x = gate.x;
+      }
+    }
+    if (pass?.gate && region > 0 && region < 5) {
+      r = pass.width - 3;
+      g.position.set(pass.x, pass.y, pass.z);
+    }
     if (pass && pass.solid(g.position)) g.position.set(pass.x, pass.y, -d);
     if (pass && Math.abs(pass.y - g.position.y) < pass.width)
       g.position.x = pass.x;
@@ -482,6 +516,9 @@ function players(two) {
 $("one").onclick = () => players(false);
 $("two").onclick = () => players(true);
 function reset() {
+  sprint = false;
+  rolled = false;
+  for (const b of bonusRings) b.ring.visible = true;
   for (const pass of terrain.passes) {
     pass.entered = 0;
     pass.done = false;
@@ -505,12 +542,17 @@ function reset() {
 }
 function change(n) {
   region = (region + n + ranges.length) % ranges.length;
+  scene.fog.density = region === 5 ? 0.00125 : 0.000225;
   $("location").textContent =
-    region === canyonId
-      ? "Arizona · USA"
-      : region === 4
-        ? "Orbital trench"
-        : "Mountain range";
+    region === 5
+      ? "Sewer run · Summit to Sea"
+      : region === 0
+        ? "Alpine express"
+        : region === canyonId
+          ? "Arizona · USA"
+          : region === 4
+            ? "Orbital trench"
+            : "Mountain range";
   $("name").textContent = ranges[region];
   terrain.generate(region);
   light.color.set(
@@ -522,8 +564,271 @@ function change(n) {
 }
 $("prev").onclick = () => change(-1);
 $("next").onclick = () => change(1);
+let rolled = false;
+function flyChallenges() {
+  const d = -pos.z;
+  collectChoice(pos, course, (b, gate) => {
+    gate.userData.hitTime = time;
+    hits++;
+    points += 1200;
+    ding();
+    toast("+1,200 · " + b.name);
+  });
+  if (
+    d > 1500 &&
+    d < 2060 &&
+    !rolled &&
+    Math.abs(soloRoll.angle) > Math.PI * 0.95
+  ) {
+    rolled = true;
+    points += 1500;
+    toast("+1,500 · Air show");
+    ding();
+  }
+}
+function routeTip(d) {
+  const choice = forks.find(
+    (f) => d >= f.range[0] - 300 && d < f.rings[0] + 65,
+  );
+  if (choice) return choice.tip;
+  const active = forks.find((f) => d >= f.rings[0] && d <= f.range[3]);
+  if (
+    active &&
+    Math.hypot(routeX(d, true) - pos.x, routeY(d, true) - pos.y) <
+      Math.hypot(mainX(d) - pos.x, mainY(d) - pos.y)
+  )
+    return active.name + " · +1,200 per ring";
+  if (d > 1460 && d < 2060 && !rolled)
+    return "Bank + X · Roll before the train";
+  if (d > 2220 && d < 2460) return "Dive toward the highway";
+  if (d > 3300 && d < 3630) return "Pull up · Upper skybridge";
+  if (d > 4150 && d < 4480) return "Dive · Lower skybridge";
+  if (d > 5300 && d < 6510) return "Slalom · Follow the pipes";
+  if (d > 6800 && d < 7950) return "Sewer · Stay above the water";
+  if (d > 8450 && d < 9050) return "Duck under the freight";
+  if (wind > 0)
+    return (
+      "Tailwind · " + Math.round(speed * (1 + 0.46 * wind) * 3.6) + " km/h"
+    );
+  if (d > 8000 && d < 9660)
+    return (
+      "Clear 3 cranes for a tailwind · " +
+      terrain.passes.filter((p) => p.gate?.name === "Cargo crane" && p.done)
+        .length +
+      " / 3"
+    );
+  if (d > 10200) return "Bridge sprint · Choose a runway";
+  return "";
+}
+// Brief tailwind for clearing all three cargo cranes. Keep the glide angle.
+let sprint = false,
+  wind = 0;
+function tailwind(dt) {
+  const d = -pos.z;
+  if (
+    !sprint &&
+    d > 9660 &&
+    d < 9740 &&
+    terrain.passes.filter((p) => p.gate?.name === "Cargo crane" && p.done)
+      .length === 3
+  ) {
+    sprint = true;
+    toast("Clean sweep · Tailwind +2,000");
+    points += 2000;
+    ding();
+  }
+  if (!sprint || d < 9660 || d > 10650) return;
+  const extra = 0.46 * bump(d, 9660, 9760, 10300, 10650) * dt;
+  pos.z -= Math.cos(heading) * speed * extra;
+  pos.x += Math.sin(heading) * speed * extra;
+  pos.y += vy * extra;
+}
+function windLens() {
+  const strength =
+    region === 5 && state === "fly" && !match.active && sprint
+      ? bump(-pos.z, 9660, 9760, 10300, 10650)
+      : 0;
+  if (strength === wind) return;
+  wind = strength;
+  cam.fov = (cam.aspect < 1 ? 82 : 71) + wind * 12;
+  cam.updateProjectionMatrix();
+}
+const districts = [
+  "Mountain outskirts",
+  "Suburban approach",
+  "Downtown",
+  "Industrial district",
+  "Sewer tunnels",
+  "Shipping terminal",
+  "Waterfront finale",
+];
+const boundaries = [0, 1550, 3100, 5250, 6940, 7950, 10200];
+const journey = document.createElement("div");
+journey.style.cssText =
+  "position:fixed;top:2%;left:50%;transform:translateX(-50%);pointer-events:none;text-align:center;color:white;font:700 clamp(9px,1.15vw,15px) system-ui;letter-spacing:.08em;text-transform:uppercase;background:#071827dc;border-radius:7px;padding:7px 14px;white-space:nowrap;z-index:4;border-bottom:3px solid #5ee9e3";
+document.body.append(journey);
+function sectionHUD() {
+  const d = Math.max(0, -pos.z);
+  journey.hidden = region !== 5 || state !== "fly" || match.active || d > 11250;
+  if (!journey.hidden) {
+    const idx = boundaries.filter((start) => d >= start).length - 1;
+    const cue = planCue(d);
+    journey.style.color = cue.startsWith("◆")
+      ? "#69ffe9"
+      : cue
+        ? "#ffbd86"
+        : "white";
+    const label =
+      cue ||
+      routeTip(d) ||
+      (innerWidth < 720
+        ? districts[idx]
+        : idx +
+          1 +
+          " / 7   ·   " +
+          districts[idx] +
+          "   ·   " +
+          ((11540 - d) / 1000).toFixed(1) +
+          " km");
+    if (journey.textContent !== label) journey.textContent = label;
+  }
+}
+const pathNames = [
+  "High ridge",
+  "Highway",
+  "Skybridges",
+  "Pipe slalom",
+  "Main sewer",
+  "Cargo cranes",
+  "Center span",
+];
+const detours = [
+  "Ridge dive",
+  "Rail arch",
+  "Underpass",
+  "Stack run",
+  "Storm drain",
+  "Freight alley",
+  "Outer span",
+];
+let initialMask = Number(new URLSearchParams(location.search).get("route")) - 1;
+if (!Number.isInteger(initialMask) || initialMask < 0 || initialMask > 127)
+  initialMask = 42;
+const mapBox = document.createElement("dialog"),
+  mapKey = document.createElement("button");
+mapBox.id = "forkMap";
+mapBox.setAttribute("aria-label", "Summit to Sea route planner");
+mapKey.id = "openForkMap";
+mapKey.hidden = true;
+document.body.append(mapBox, mapKey);
+mapBox.innerHTML = `<style>
+#forkMap{width:min(630px,96vw);max-width:96vw;max-height:96dvh;box-sizing:border-box;padding:clamp(12px,2vw,24px);border:1px solid #557289;border-radius:20px;background:linear-gradient(125deg,#152f40,#071523 70%);color:#f6fbff;box-shadow:0 24px 85px #0008;font:14px/1.2 system-ui;overflow:auto;touch-action:pan-y;pointer-events:auto;user-select:none;color-scheme:dark}
+#forkMap::backdrop{background:#041322a8}
+#forkMap button,#openForkMap{position:static;display:flex;justify-content:center;align-items:center;width:auto;height:auto;box-sizing:border-box;border:1px solid #ffffff24;background:#152c3e;color:white;letter-spacing:0;text-transform:none;cursor:pointer;box-shadow:none;font:650 14px/1.15 system-ui;padding:9px 12px;border-radius:9px;pointer-events:auto;transform:none}
+#forkMap button:hover,#forkMap button:focus-visible{border-color:white}
+#forkMap .bar{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#forkMap .kicker{color:#8fcbda;font:700 11px system-ui;letter-spacing:2px}
+#forkMap h2{margin:4px 0;font:700 clamp(27px,4vw,38px)/1 barlow-condensed;text-transform:uppercase;letter-spacing:.02em}
+#forkMap p{margin:10px 0;color:#ccdae4;font:13px/1.4 system-ui;text-align:left}
+#forkMap .leg{display:grid;grid-template-columns:1fr 15% 1fr;align-items:center;gap:3px;min-height:clamp(42px,7.2vh,60px)}
+#forkMap .leg button{height:88%;justify-content:flex-start;text-align:left;background:#081b29;color:#b4c9d5;padding:4px 10px;font-size:clamp(12px,1.6vw,15px)}
+#forkMap .leg button[aria-pressed=true]{background:#ff8a211f;border-color:#ff914a;color:#ffc18e}
+#forkMap .leg button.side[aria-pressed=true]{background:#29e3cd1f;border-color:#3addca;color:#70ffeb}
+#forkMap svg{height:clamp(42px,7.2vh,60px);width:100%;overflow:visible}
+#forkMap .leg small{display:block;font:500 clamp(9px,1.15vw,11px) system-ui;opacity:.8;margin-bottom:1px}
+#forkMap .ends{display:grid;grid-template-columns:1fr 15% 1fr;text-align:center;align-items:center;font:700 10px system-ui;letter-spacing:1px;color:#aac7d4;padding:6px 0}
+#forkMap .ends b{color:#ffad70}#forkMap .ends b:last-child{color:#52ead5}
+#forkMap .foot{border-top:1px solid #ffffff24;padding-top:13px;margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#forkMap #goPlan{background:#ff742b;color:#061725;margin-left:auto;font-weight:800;padding:12px 18px}
+#forkMap select{background:#0a1b2a;border:1px solid #557289;border-radius:8px;padding:8px;color:white;font:600 14px system-ui;cursor:pointer}
+#openForkMap:not([hidden]){display:flex;position:fixed;right:var(--edge,18px);top:clamp(74px,12vh,110px);z-index:10;color:#8dfaea;background:#071d30ed;font-size:13px}
+body.flight #openForkMap:not([hidden]){top:auto;bottom:18%;font-size:11px;padding:7px}
+#openForkMap[hidden]{display:none!important}
+@media(max-width:520px){#forkMap .leg button{padding:4px 6px}#forkMap .foot button,#forkMap #goPlan{padding:9px 8px;font-size:12px}#forkMap select{width:104px;font-size:12px}#forkMap .kicker{letter-spacing:1px;font-size:10px}#forkMap .ends{letter-spacing:0;font-size:9px}}
+</style>
+<div class="bar"><div><div class="kicker">PORT MERIDIAN · 11.5 KM</div><h2>Summit to Sea</h2></div><button id="closePlan" aria-label="Close map">✕</button></div>
+<p><strong>7 forks · 128 possible routes.</strong> Pick a path in each row. The highlighted line guides you in flight. You can switch as you fly.</p>
+<div class="ends"><b>● MAIN</b><span>START</span><b>● TURQUOISE</b></div>
+<div id="legs"></div>
+<div class="ends"><span>48 rings</span><span>FINISH</span><span>2 runways</span></div>
+<div class="foot"><button id="prevPlan" aria-label="Previous route">‹</button><select id="routeNum" aria-label="Route number"></select><button id="nextPlan" aria-label="Next route">›</button><button id="goPlan">Fly route</button></div>`;
+const mapEl = (id) => mapBox.querySelector("#" + id);
+for (let i = 0; i < 128; i++)
+  mapEl("routeNum").add(new Option("Route " + (i + 1) + " / 128", i));
+forks.forEach((f, i) => {
+  const row = document.createElement("div");
+  row.className = "leg";
+  row.innerHTML = `<button><span><small>${districts[i]}</small>${pathNames[i]}</span></button>
+ <svg viewBox="0 0 80 54" preserveAspectRatio="none" aria-hidden="true"><path d="M40 0 C40 11 7 9 7 27 S40 43 40 54"/><path d="M40 0 C40 11 73 9 73 27 S40 43 40 54"/><circle cx="40" cy="27" r="11" fill="#203d4f"/><text x="40" y="31" text-anchor="middle" fill="white" font-size="12">${i + 1}</text></svg>
+ <button class="side"><span><small>${f.tip.split("·")[1].trim()}</small>${detours[i]}</span></button>`;
+  row
+    .querySelectorAll("button")
+    .forEach(
+      (b, j) => (b.onclick = () => setPlan((planMask & ~(1 << i)) | (j << i))),
+    );
+  mapEl("legs").append(row);
+});
+function setPlan(m) {
+  updateMask((m + 128) % 128);
+  mapEl("routeNum").value = planMask;
+  mapBox.querySelectorAll(".leg").forEach((row, i) => {
+    row.querySelectorAll("button").forEach((b, j) => {
+      const active = isSide(i) === !!j,
+        path = row.querySelectorAll("path")[j];
+      b.setAttribute("aria-pressed", active);
+      path.setAttribute("fill", "none");
+      path.setAttribute(
+        "stroke",
+        active ? (j ? "#3eebd5" : "#ff914b") : "#3a5667",
+      );
+      path.setAttribute("stroke-width", active ? 4 : 1.5);
+    });
+  });
+  mapKey.textContent = "Map · " + (planMask + 1) + " / 128";
+}
+setPlan(initialMask);
+mapEl("routeNum").onchange = (e) => setPlan(+e.target.value);
+mapEl("prevPlan").onclick = () => setPlan(planMask - 1);
+mapEl("nextPlan").onclick = () => setPlan(planMask + 1);
+function openPlan() {
+  if (region !== 5 || mapBox.open) return;
+  if (state === "fly") pause();
+  mapEl("goPlan").textContent = state === "paused" ? "Resume" : "Fly route";
+  mapBox.showModal();
+  mapBox.scrollTop = 0;
+}
+mapKey.onclick = openPlan;
+mapEl("closePlan").onclick = () => mapBox.close();
+mapEl("goPlan").onclick = () => {
+  mapBox.close();
+  launch();
+};
+mapBox.addEventListener("keydown", (e) => e.stopPropagation());
+function mapVisibility() {
+  const hide =
+    region !== 5 ||
+    duo ||
+    !["home", "fly"].includes(state) ||
+    !$("modal").hidden;
+  if (mapKey.hidden !== hide) mapKey.hidden = hide;
+}
+function planCue(d) {
+  const i = forks.findIndex(
+    (f) => d >= f.range[0] - 255 && d <= f.rings.at(-1) + 20,
+  );
+  if (i < 0) return "";
+  return (
+    (isSide(i) ? "◆ " + detours[i] : "● " + pathNames[i]) +
+    " · " +
+    (isSide(i)
+      ? forks[i].tip.split("·")[1].trim()
+      : forks[i].tip.split("·")[0].trim())
+  );
+}
+
 change(0);
 choose(0);
+mapVisibility();
 function home() {
   state = "home";
   match.stop();
@@ -758,6 +1063,7 @@ function devices() {
 }
 let pad = { turn: 0, pull: 0 };
 function pollPad() {
+  if (mapBox.open) return;
   pads = devices();
   pad = pads[0];
   const testing = $("padTest").open;
@@ -898,10 +1204,11 @@ function step(dt) {
     near += dt;
     points += 40 * dt * (1 - agl / 100);
   }
-  const remaining = 10400 - Math.max(Math.abs(pos.x), Math.abs(pos.z));
+  const remaining =
+    (region === 5 ? 11980 : 10400) - Math.max(Math.abs(pos.x), Math.abs(pos.z));
   if (time > msgUntil)
     $("toast").textContent =
-      remaining < 950
+      remaining < (region === 5 ? 150 : 950)
         ? "Range edge in " + Math.ceil(remaining) + " m • Turn back"
         : agl < 100
           ? "Low flight  +" + Math.round(40 * (1 - agl / 100)) + " pts/s"
@@ -911,7 +1218,8 @@ function step(dt) {
   for (let g of course)
     if (
       !g.userData.hit &&
-      Math.abs(pos.z - g.position.z) < 3 &&
+      Math.abs(pos.z - g.position.z) <
+        (region === 0 ? Math.max(3, speed * dt * 0.55) : 3) &&
       pos.distanceTo(g.position) < g.scale.x
     ) {
       g.visible = false;
@@ -928,6 +1236,24 @@ function step(dt) {
       );
       ding();
     }
+  if (region === 5) {
+    tailwind(dt);
+    flyChallenges();
+    if (portHit(pos)) return finish("Crashed");
+  }
+  if (
+    region === 0 &&
+    Math.abs(pos.z + 439) < 3 &&
+    Math.hypot(pos.x + 42, pos.y - glide(439)) < 6.5
+  ) {
+    const gate = terrain.passes.find((p) => p.gate?.d === 439);
+    if (!gate.done) {
+      gate.done = true;
+      points += 1800;
+      ding();
+      toast("+1,800 · Expert arch");
+    }
+  }
   for (const pass of terrain.passes) {
     const dz = pos.z - pass.z;
     if (Math.abs(dz) > pass.depth * 1.7) {
@@ -950,9 +1276,17 @@ function step(dt) {
       pass.entered = Math.sign(dz);
     if (pass.entered * dz < -pass.depth * 1.13) {
       pass.done = true;
-      points += 500;
+      points += pass.gate?.points || 500;
       ding();
-      toast(terrain.orbital ? "+500  •  Conduit" : "+500  •  Rock passage");
+      toast(
+        pass.gate
+          ? "+" + pass.gate.points + " · " + pass.gate.name
+          : pass.kind === "rail"
+            ? "+500 · Railway flyunder"
+            : terrain.orbital
+              ? "+500  •  Conduit"
+              : "+500  •  Rock passage",
+      );
     }
   }
   const outcome = landing.step(pos, vy, heading);
@@ -983,6 +1317,14 @@ function step(dt) {
 }
 let last = performance.now();
 function frame(now) {
+  windLens();
+  sectionHUD();
+  mapVisibility();
+  if (region === 5) {
+    weather(pos, match.active ? match.players[0].time : time);
+    if (!match.active) showChoices(pos, course);
+  }
+  if (region === 0) alpineTick(match.active ? match.players[0].time : time);
   let dt = Math.min(0.12, (now - last) / 1000);
   last = now;
   pollPad();
@@ -1130,7 +1472,7 @@ function frame(now) {
     });
   }
   terrain.draw(time, course.at(-1).userData, pos);
-  if (!terrain.orbital) fauna.update(pos, time);
+  if (region !== 5 && !terrain.orbital) fauna.update(pos, time);
   renderer.render(scene, cam);
   requestAnimationFrame(frame);
 }

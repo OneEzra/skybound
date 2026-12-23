@@ -15,6 +15,11 @@ export function onStrip(x, z, s, margin = 0) {
 }
 // A fork at the end of the ring course. Both clearings stay open.
 export function clearings(region) {
+  if (region === 5)
+    return [
+      { x: 158, z: -11540, y: 342 },
+      { x: -158, z: -11540, y: 342 },
+    ];
   if (region === canyonId)
     return [
       { x: -305, z: -finalGate - 781, y: 758 },
