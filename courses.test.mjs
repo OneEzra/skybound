@@ -1,3 +1,4 @@
+import { thrust, boostStart } from "./boosts.js";
 import { world } from "./world.js";
 import { wildlife } from "./wildlife.js";
 import { canyonGate, gateHeight, shelves } from "./canyon.js";
@@ -8,8 +9,37 @@ import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 import puppeteer from "puppeteer-core";
 import assert from "node:assert/strict";
+// Check the four-second speed curve, including the sustained peak and fade.
+let travel = 0;
+for (let i = 1; i <= 400; i++) {
+  const amount = thrust(i / 100);
+  assert.ok(Math.abs(amount - thrust((i - 1) / 100)) < 0.05);
+  travel += amount / 100;
+}
+assert.ok(Math.abs(travel - 2.64) < 0.001);
+assert.equal(thrust(0), 0);
+assert.equal(thrust(0.32), 1);
+assert.equal(thrust(1.6), 1);
+assert.ok(Math.abs(thrust(2.8) - 0.5) < 1e-6);
+assert.equal(thrust(4), 0);
+assert.equal(boostStart(10, -Infinity), 10);
+for (const age of [0.1, 1, 2.8, 3.9, 4.2]) {
+  const start = boostStart(age, 0);
+  assert.ok(Math.abs(thrust(age - start) - thrust(age)) < 1e-6);
+  assert.equal(thrust(age + 0.4 - start), 1);
+}
 const terrain = world(new T.Scene());
 terrain.generate(3);
+const bridge = terrain.passes.find((p) => p.gate?.name === "Footbridge");
+for (const side of [-1, 1]) {
+  for (let a = 0; a < 1600; a++) {
+    const x = bridge.x + side * a,
+      y = bridge.y + 28,
+      z = bridge.z;
+    if (terrain.height(x, z) >= y) break;
+    assert.ok(bridge.solid({ x, y, z }), "disconnected bridge at " + x);
+  }
+}
 const animals = new T.Scene(),
   herds = wildlife(animals, terrain.height);
 herds.clear(3);
@@ -81,8 +111,9 @@ window.visit=(id,d)=>{
     heading=Math.atan2(trenchX(d+100)-trenchX(d),100);
     speed=128;vy=0;
   }else{
-    pos.set(canyonGate(d),gateHeight(d)+35,-d);
-    heading=Math.atan2(canyonGate(d+180)-canyonGate(d),180);
+    if(id===1||id===2) pos.set(0,3450-d*.27,-d);
+    else pos.set(canyonGate(d),gateHeight(d)+35,-d);
+    if(id===3)heading=Math.atan2(canyonGate(d+180)-canyonGate(d),180);
     speed=52;vy=-14;
   }
   frame(last);
@@ -130,13 +161,24 @@ try {
     ),
   );
   await page.addScriptTag({ content: script.outputFiles[0].text });
+  const arrowPositions = () =>
+    page.evaluate(() =>
+      ["prev", "next"].map((id) => {
+        const button = document.getElementById(id);
+        return [button.offsetLeft, button.offsetTop];
+      }),
+    );
+  const arrows = await arrowPositions();
   for (const [id, depths] of [
     [3, [0, 300, 1560, 2320, 4100, 4980]],
     [4, [0, 240, 610, 1220, 4840, 6790]],
+    [1, [0, 300]],
+    [2, [0, 300]],
     [0, [0]],
   ]) {
     for (const d of depths) {
       await page.evaluate(([i, n]) => window.visit(i, n), [id, d]);
+      if (!d) assert.deepEqual(await arrowPositions(), arrows);
       await page.screenshot({
         path: "/tmp/course-" + id + "-" + d + ".jpg",
         quality: 92,

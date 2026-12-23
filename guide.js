@@ -27,12 +27,12 @@ const devices = {
     ["Barrel roll", "Stick far left or right + X"],
     ["Switch vehicle", "L / R"],
     ["Pause / resume", "+"],
-    "X is the top face button. With the stick centered, P1 can tap X to change stations or Y to toggle music in flight.",
+    "In flight, X only rolls while banking. P1 can press Y to toggle the radio and click the right stick to change stations.",
   ],
 };
 export function flightGuide(root, device, orbital) {
   root.innerHTML =
-    '<nav aria-label="Control type"></nav><article></article><p>Both green strips are open from launch. Rings are optional. Descend to within 8 m of either runway before the amber line to brake automatically.</p><p>Pause and choose <b>Return to launch</b> to stop.</p>';
+    '<nav aria-label="Control type"></nav><article></article><p>Both green strips are open from launch. Rings are optional. Descend to within 8 m of either runway before the amber line to brake automatically.</p><p>Fly through violet boost rings for +750 and a speed boost. Look for double arrows on the minimap. Solo checkpoints save automatically. After a crash, retry from the last checkpoint or choose <b>Return to launch</b> to start over.</p>';
   function select(name) {
     for (const button of root.querySelectorAll("nav button"))
       button.setAttribute("aria-pressed", button.textContent === name);

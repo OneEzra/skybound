@@ -1,14 +1,10 @@
 import * as T from "three";
-import { glide } from "./alps.js";
 import { trenchX } from "./trench.js";
 import { canyonGate, gateHeight } from "./canyon.js";
 function landmark(root, region, height) {
   const d = 439,
-    x = region === 4 ? trenchX(d) : region === 3 ? canyonGate(d) : 0;
-  const y =
-    region === 4
-      ? 3450
-      : Math.max(region === 3 ? gateHeight(d) : glide(d), height(x, -d) + 56);
+    x = region === 4 ? trenchX(d) : canyonGate(d);
+  const y = region === 4 ? 3450 : Math.max(gateHeight(d), height(x, -d) + 56);
   const group = new T.Group(),
     items = [],
     bounds = [],
@@ -24,52 +20,87 @@ function landmark(root, region, height) {
     if (solid) bounds.push([a, b, z, w / 2 + 0.4, h / 2 + 0.4, l / 2 + 0.4]);
   }
   const ink = 0x263742,
-    ice = 0xe2f4ff,
     rust = 0xb34424,
     gold = 0xffbd36;
-  if (region === 1) {
+  if (region === 3) {
+    // Each bank meets the walkway at a different distance and slope.
+    const ground = (a, z) => height(x + a, z - d) - y;
+    const towers = [];
     for (const s of [-1, 1]) {
-      for (let z of [-10, 10])
-        for (let a of [24, 39]) block(s * a, -120, z, 3, 310, 3, rust, true);
-      for (let j = -10; j <= 2; j++) {
-        block(s * 31.5, j * 14, 0, 18, 1.6, 24, ink);
-        for (let k of [-1, 1])
-          block(s * 31.5, j * 14 + 7, 11, 1, 20, 1, gold, false, k * 0.8);
+      let lip = 0;
+      while (
+        lip < 1600 &&
+        Math.max(ground(s * lip, -5), ground(s * lip, 5)) < 26
+      )
+        lip++;
+      let end = lip;
+      while (
+        end < 1600 &&
+        Math.min(ground(s * end, -5), ground(s * end, 5)) < 36
+      )
+        end++;
+      const tower = s * (lip - 18),
+        wall = s * end;
+      towers.push(tower);
+      const base =
+        Math.min(
+          ...[-6, 0, 6].flatMap((dx) =>
+            [-6, 0, 6].map((z) => ground(tower + dx, z)),
+          ),
+        ) - 6;
+      block(tower, (base + 29) / 2, 0, 12, 29 - base, 12, 0x916044, true);
+      block(tower, 28, 0, 14, 2, 13, 0xd09b68);
+      // Covered trail recess from the landing into the rock.
+      const mid = (tower + wall) / 2,
+        length = Math.abs(wall - tower);
+      block(mid, 28, 0, length, 2, 8, 0xb17a50, true);
+      block(mid, 34, 0, length, 1.5, 8, 0xd29e70, true);
+      block(tower + s * 9, 31, 0, 1, 4.5, 5, 0x291d19, true);
+      for (const side of [-1, 1]) {
+        block(mid, 31, side * 3, length, 4.5, 2, 0x956449, true);
+        block(tower, 73, side * 3, 4, 90, 2.4, rust, true);
+        block(tower - s * 2.1, 32, side * 3, 0.4, 1, 0.55, gold);
       }
-      block(s * 32, 33, 0, 23, 11, 25, rust, true);
-      for (let k = 0; k < 4; k++)
-        block(s * (24 + 5 * k), 33, 13, 3, 5, 1, gold);
+      block(tower, 115, 0, 5, 4, 10, ink, true);
     }
-    block(0, 23, 0, 230, 9, 15, ink, true);
-    for (let a = -110; a <= 110; a += 5)
-      block(a, 23, 8, 1, 11, 1, gold, false, 0.44);
-    for (let j = -4; j <= 4; j++) block(25 * j, 31, 0, 13, 8, 12, rust, true);
-  } else if (region === 2) {
-    for (let s of [-1, 1]) {
-      block(s * 38, -112, 0, 27, 286, 39, 0x476077, true);
-      for (let j = -5; j <= 2; j++) {
-        block(s * 38, j * 11, 0, 29, 9, 40, ice);
-        for (let k = 0; k < 4; k++)
-          block(s * (28 + k * 6.6), j * 11, 20.5, 5, 4, 1, 0x12597b);
-      }
-      block(s * 38, 40, 0, 1, 26, 1, ink);
-      block(s * 38, 54, 0, 2, 2, 2, rust);
-      for (let z of [-16, 0, 16]) {
-        block(s * 20, 0, z, 4, 42, 3, 0x2289af, true);
-        block(0, s * 19, z, 44, 5, 3, ice, true);
-        block(0, s * 16, z, 28, 1, 3, gold);
-      }
-    }
-  } else if (region === 3) {
-    block(0, 28, 0, 510, 4, 11, 0x754331, true);
-    for (const s of [-1, 1]) {
-      block(s * 65, -135, 0, 8, 420, 14, 0x99583c, true);
-      for (let j = 0; j <= 125; j++) {
-        const top = 34 + 0.009 * j * j;
-        block(s * j, top, 4, 0.96, 1.4, 1.4, ink);
-        if (j % 5 === 0)
-          block(s * j, (top + 28) / 2, 4, 0.42, top - 28, 0.45, ink);
-        block(s * j * 2, 30, 0, 1.8, 0.4, 11, 0xbb8554);
+    const [left, right] = towers,
+      span = right - left,
+      center = (left + right) / 2;
+    block(center, 28, 0, span, 2, 5.5, 0x814d32, true);
+    const n = Math.ceil(span / 10),
+      step = span / n;
+    for (const side of [-1, 1]) {
+      const z = side * 2.6;
+      block(center, 27, z, span, 1.3, 0.65, ink);
+      block(center, 30.4, z, span, 0.24, 0.24, ink);
+      const cable = (t) => 35 + 81 * (2 * t - 1) ** 2;
+      for (let i = 0; i < n; i++) {
+        const a = left + i * step,
+          h = cable(i / n),
+          rise = cable((i + 1) / n) - h;
+        block(
+          a + step / 2,
+          h + rise / 2,
+          z,
+          Math.hypot(step, rise) + 0.1,
+          0.72,
+          0.72,
+          ink,
+          false,
+          Math.atan2(rise, step),
+        );
+        block(a, (h + 28) / 2, z, 0.32, h - 28, 0.32, ink);
+        block(a + step / 2, 29.6, z, 0.22, 1.6, 0.22, ink);
+        if (side === 1)
+          block(
+            a + step / 2,
+            29,
+            0,
+            step - 0.12,
+            0.24,
+            5.6,
+            i % 2 ? 0xba8557 : 0xb57c50,
+          );
       }
     }
   } else {
@@ -121,13 +152,7 @@ function landmark(root, region, height) {
     shear: 0,
     kind: "precision",
     gate: {
-      name: [
-        "",
-        "Ore conveyor",
-        "Polar station",
-        "Footbridge",
-        "Docking collar",
-      ][region],
+      name: region === 3 ? "Footbridge" : "Docking collar",
       points: 900,
     },
     solid(p) {

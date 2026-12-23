@@ -260,6 +260,7 @@ export function instruments(height, prefix = "") {
     passes,
     sites,
     opponent,
+    boosts = [],
   ) {
     if (time - last < 1 / 30) return;
     const fresh = last < 0;
@@ -367,6 +368,28 @@ export function instruments(height, prefix = "") {
           w,
         );
       }
+    }
+    for (const boost of boosts) {
+      if (boost.blocked || boost.used) continue;
+      const x = px(boost.position.x),
+        y = py(boost.position.z);
+      if (x < 0 || x > 240 || y < 0 || y > 240) continue;
+      map.save();
+      map.translate(x, y);
+      disc(map, 10, "#321550");
+      disc(map, 8.5, "#a349ff");
+      for (const h of [-3, 2])
+        line(
+          map,
+          [
+            [-4, h + 2],
+            [0, h - 1],
+            [4, h + 2],
+          ],
+          "#fff",
+          2.4,
+        );
+      map.restore();
     }
     const markers = sites.map((s) => {
       const dx = px(s.x) - 120,

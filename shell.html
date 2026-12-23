@@ -146,9 +146,9 @@
             ><span id="location">Mountain range</span>
           </div>
           <div class="row">
-            <span id="name"></span
-            ><button id="prev" aria-label="Previous course">‹</button
+            <button id="prev" aria-label="Previous course">‹</button
             ><button id="next" aria-label="Next course">›</button>
+            <span id="name"></span>
           </div>
         </div>
         <button id="launch">
@@ -187,6 +187,7 @@
         </div>
         <div id="approach" hidden></div>
         <div id="toast"></div>
+        <div id="checkpoint" role="status"></div>
         <div id="touch">
           <button data-key="a">◀</button><button data-key="d">▶</button
           ><button data-key="w">Dive</button
@@ -230,7 +231,7 @@
           />
         </div>
         <div class="radioHelp">
-          P1 in flight · Y on/off · centered X station<br />R on/off · T station
+          P1 · Y on/off · Click right stick for next station<br />R on/off · T station
           · [ ] volume
         </div>
       </div>
@@ -241,7 +242,7 @@
         <h1 id="title"></h1>
         <div id="info"></div>
         <div id="radioKeys">
-          Bank + X to roll · P1 centered X next station　Y radio on/off
+          Bank + X to roll · Y radio on/off · Click right stick for next station
         </div>
         <button id="resume"></button><button id="retire" hidden>End race</button
         ><button id="back">Return to launch</button>

@@ -68,13 +68,17 @@ export function controller(slot = 0) {
     const standard = pad.mapping === "standard";
     input.turn = axis(x) || (standard ? axis(rx) : 0) || down(15) - down(14);
     input.pull = axis(y) || (standard ? axis(ry) : 0) || down(13) - down(12);
-    const pressed = buttons.flatMap((on, i) => (on ? [i + 1] : []));
+    // Use the same assignment for live feedback, diagnostics and game actions.
+    input.buttonLabel = (i) => "ABXY"[mapping.indexOf(i)] ?? String(i + 1);
+    const pressed = buttons.flatMap((on, i) =>
+      on ? [i < 4 ? input.buttonLabel(i) : "Button " + (i + 1)] : [],
+    );
     const directions = [
       input.turn < 0 ? "Left" : input.turn > 0 ? "Right" : "",
       input.pull < 0 ? "Dive" : input.pull > 0 ? "Pull up" : "",
     ].filter(Boolean);
     input.activity = pressed.length
-      ? "Button " + pressed.join(" + ")
+      ? pressed.join(" + ")
       : directions.join(" + ");
     return input;
   }

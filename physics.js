@@ -4,7 +4,7 @@ import { MathUtils } from "three";
 const clamp = MathUtils.clamp;
 export const cruise = [52, 18, 128],
   sink = [14, 2.2, 0];
-export function advance(p, dt, turn, pull, height) {
+export function advance(p, dt, turn, pull, height, boost = 0) {
   let { pos, bank, pitch, heading, speed, vy, mode } = p;
   bank += (turn - bank) * dt * 3.8;
   pitch += (pull - pitch) * dt * 3;
@@ -34,9 +34,11 @@ export function advance(p, dt, turn, pull, height) {
   }
   vy += (target - vy) * dt * 2.3;
   if (pos.y >= 6900) vy = Math.min(vy, 0);
-  pos.x += Math.sin(heading) * speed * dt;
-  pos.z -= Math.cos(heading) * speed * dt;
-  pos.y += vy * dt;
+  // Scale all three axes together so the boost preserves the glide angle.
+  const travel = dt * (1 + boost);
+  pos.x += Math.sin(heading) * speed * travel;
+  pos.z -= Math.cos(heading) * speed * travel;
+  pos.y += vy * travel;
   Object.assign(p, { bank, pitch, heading, speed, vy });
   return { agl, lift };
 }

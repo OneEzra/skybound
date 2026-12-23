@@ -171,8 +171,21 @@ nav button.selected,
   font: 400 27px/24px Arial;
   padding-bottom: 4px;
 }
-#prev {
-  margin-left: 8px;
+#range button {
+  transform: none;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+#name {
+  margin-left: 0.15em;
+}
+@media (max-width: 460px) {
+  #range .caption {
+    min-height: 26px;
+  }
+  #range .row {
+    min-height: 2.5em;
+  }
 }
 #best .row {
   justify-content: flex-end;
@@ -1791,6 +1804,7 @@ body:not(.duo):not(.flight):has(#garage:not([hidden])) .signal {
   }
   .duo #range #name {
     max-width: 44px;
+    min-height: 2.5em;
   }
   .duo #range .row button {
     width: 23px;
@@ -2145,4 +2159,21 @@ body:not(.duo):not(.flight):has(#garage:not([hidden])) .signal {
   margin-top: 6px;
   font-size: 14px;
   color: #cad9eb;
+}
+
+#checkpoint {
+  position: absolute;
+  left: 50%;
+  bottom: 33%;
+  transform: translateX(-50%);
+  opacity: 0;
+  background: #071827e6;
+  color: #79ffe1;
+  border-radius: 7px;
+  padding: 6px 12px;
+  font: 700 clamp(12px, 1.2vw, 16px) barlow;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  pointer-events: none;
 }

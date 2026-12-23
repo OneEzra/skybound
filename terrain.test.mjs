@@ -1,3 +1,4 @@
+import { railway, railStart, railEnd } from "./alps.js";
 import { onStrip } from "./landing.js";
 import { world } from "./world.js";
 import { wildlife } from "./wildlife.js";
@@ -9,6 +10,22 @@ const scene = new T.Scene(),
   fauna = wildlife(habitat, terrain.height);
 for (let id = 0; id < 3; id++) {
   terrain.generate(id);
+  if (id === 0) {
+    for (const d of [railStart, railEnd]) {
+      const p = railway(d);
+      for (const dx of [-10, 0, 10])
+        for (const dz of [-10, 0, 10])
+          assert.ok(
+            terrain.height(p.x + dx, p.z + dz) > p.y + 7,
+            "exposed train at " + d,
+          );
+    }
+  }
+  if (id === 1 || id === 2)
+    assert.ok(
+      terrain.passes.every((p) => ["arch", "cleft", "tunnel"].includes(p.kind)),
+      "artificial mountain obstacle",
+    );
   fauna.clear(id);
   const sightings = {};
   let count = 0;

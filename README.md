@@ -8,9 +8,23 @@ Pick a course with the arrows at the bottom left. Use the gear tray or **Customi
 
 Fly north down the valley. The 30 rings are optional. The closest remaining ring has a white outline on the map. Both green landing strips are open from launch. The map shows both options throughout the flight. On approach, the small chevrons expand into labeled markers. The numbers below the pilot give the horizontal distance to each clearing and the altitude change to reach it. Start descending early if you're in the jet. Descend to within 8 m over the first 285 m of either 380 m runway for an assisted landing. Approach from either end. The amber line marks the start of the final 95 m. Touching down beyond it causes a crash in solo or a three-second reset in a race. A successful landing locks your time at touchdown, then brakes automatically for 3.6 seconds. You can fly past both and circle back.
 
+## Boost rings
+
+In solo flight, follow the violet double arrows on the minimap. Fly through a purple boost ring heading down the course for 750 points. The four-second boost ramps up to double speed, holds it until 1.6 seconds, then fades smoothly back to normal. You can steer throughout. Each boost ring pays once per flight and its marker disappears when used. Checkpoints rewind boost ring use along with your score.
+
+On Port Meridian, launch in the wingsuit and fly straight through the first orange ring. The first boost ring is directly ahead at 322 m.
+
+## Solo checkpoints
+
+Your flight saves about every kilometre and after technical passages. Look for **Checkpoint saved** and the distance from launch. The game waits for a clear path, so spacing varies. In Port Meridian both branches get checkpoints, including the underpass and the sewer exit.
+
+After a crash, press **Space**, press **A** on a controller or tap **Retry**. Your position, gear, time, score and collected rings rewind together. You can retry as often as you like. **Return to launch** or reloading the page clears the checkpoint. Two-player races keep their three-second recovery.
+
 ## Courses
 
-- **Grand Canyon · Arizona** opens first. Follow the cyan rings down the Colorado River, through sandstone arches and around the bends. Watch for mountain goats along the banks and approach either of the two riverside runways. This is a compressed fictional course inspired by the Grand Canyon.
+- **Port Meridian** opens first. Enter Meridian Works through the striped loading bay at 5.25 km. Weave through the pipe racks on the factory floor or climb to the turquoise rings beneath the roof trusses. At the drainage sign, descend into the amber main sewer on the left or the narrower turquoise storm drain on the right. Both tubes run beneath the factory and open onto the shipping terminal.
+
+- **Grand Canyon · Arizona**. Follow the cyan rings down the Colorado River, through sandstone arches and around the bends. Watch for mountain goats along the banks and approach either of the two riverside runways. This is a compressed fictional course inspired by the Grand Canyon.
 - **Ion Rift** is one press to the right. Bank early at the amber chevrons. A levitation field keeps all three vehicles aloft through six enclosed conduits. Dodge the red energy pulses by climbing or diving. A hit knocks you sideways and slows you briefly. Fly through the pink core for 500 points and a burst of sparks, then descend to one of the two landing strips.
 - **Silver Alps**, **Ember Ridge** and **Glacier Bay** each have a longer valley run to the two landing strips.
 
@@ -24,7 +38,7 @@ Fly north down the valley. The 30 rings are optional. The closest remaining ring
 | Launch or resume | Space | | A or B |
 | Next finish before launch | | | X on each pad |
 | Barrel roll | Bank + X | Bank + / | Hold the stick well left or right and tap X |
-| Next station in flight | T | | Centered X on pad 1 or click right stick |
+| Next station in flight | T | | Click the right stick on pad 1 |
 | Toggle radio in flight | R | | Y on pad 1 |
 | Results | Space to retry | | A retries, B returns to launch |
 | Pause or resume | Space, P or Escape | Space | Plus, or Minus in a race |
@@ -38,7 +52,7 @@ Select **How to fly** before launch for keyboard, touch and controller instructi
 
 Click the controller badge. With the test open, use only the controller. Check the gamepad count and the status above the test buttons. Move the stick and press a shoulder button. If the gamepad count stays at zero, check **Last control key** for arrows or WASD, which can steer in solo. **Focus moves** and **Test clicks** show menu activity, which by itself cannot steer the plane. A mouse or keyboard can also produce these events. The test shows only the most recent recognized control key while the dialog is open. If access is blocked, try the direct HTTPS game URL outside any embedded preview. The game retries failed reads automatically.
 
-In split screen the lower-left badge belongs to P1 and the lower-right badge to P2. Amber means the browser has no controller in that slot. Green means connected. A bright outline and a button number or direction show live input. The last input stays visible briefly after release.
+In split screen the lower-left badge belongs to P1 and the lower-right badge to P2. Amber means the browser has no controller in that slot. Green means connected. A bright outline and a button label or direction show live input. The badge shows A, B, X or Y for the face buttons. Either A or B launches from the course screen. The last input stays visible briefly after release.
 
 Click either badge or choose **Test controllers** from the race pause menu. The panel shows both browser device names, live axis values and numbered buttons. Face buttons show their letter assignments. If the letters are wrong, click **Map A B X Y** under the affected controller and press A, B, X and Y in order. The browser saves the mapping per player and device name. Other button numbers start at 1. Raw means the browser supplies a device-specific layout. Try the sticks and buttons without triggering game commands. Select **Done** or Esc to leave the test. A running race stays paused.
 

@@ -1,3 +1,4 @@
+import { alpineSurface } from "./alpineLight.js";
 import { makePort, portFloor } from "./port.js";
 import {
   alpineFloor,
@@ -61,11 +62,19 @@ vec3 sky(vec3 d){
   col+=vec3(.44,.24,.12)*pow(s,7.)+.9*pow(s,170.);
   col=mix(col,vec3(1.,.935,.808),smoothstep(.57,.75,c)*smoothstep(.015,.16,h));
  }
+ #ifdef ALPINE
+   vec2 air=d.xz/(h+.055);
+   float bank=fb(air*.94+vec2(3.1,7.5));
+   float vapor=smoothstep(.43,.71,bank+.22*(c-.5))*smoothstep(.015,.19,h);
+   vec3 cloud=mix(vec3(.71,.79,.91),vec3(1.,.978,.925),smoothstep(.39,.63,c));
+   col=mix(col*vec3(.88,.95,1.),cloud,vapor);
+   col+=vec3(1.,.86,.57)*(.18*pow(s,31.)+.8*pow(s,1500.));
+ #endif
  return col;
 }
 `;
 const vertex = `varying vec3 pos; void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`;
-export function world(scene, pew) {
+export function world(scene, pew, sunlight) {
   const desert = { value: 0 },
     seconds = { value: 0 };
   let trench;
@@ -110,7 +119,11 @@ export function world(scene, pew) {
     height.region = id;
     desert.value = id === 5 ? -1 : id === canyonId ? 1 : 0;
     skybox.material.fragmentShader =
-      id === trenchId ? common + orbitalSky : skyShader;
+      id === trenchId
+        ? common + orbitalSky
+        : id === 0
+          ? "#define ALPINE\n" + skyShader
+          : skyShader;
     skybox.material.needsUpdate = true;
     scene.fog?.color.set(
       id === trenchId ? 0x252041 : id === canyonId ? 0xe4b998 : 0x9bbad9,
@@ -208,6 +221,17 @@ export function world(scene, pew) {
         Math.max(580 + rough * 0.26, valley) + Math.max(0, -z - 7130) * 1.12,
       );
       if (id === 0) h = alpineFloor(x, z, terrace(x, z, h));
+      // A spur of the western ridge flanks Ember's opening descent.
+      if (id === 1 && x < -80 && z > -960 && z < 100) {
+        const spur =
+          3690 -
+          1.85 * Math.hypot((x + 330 + 0.32 * (z + 440)) * 0.86, z + 440) +
+          rough * 0.48;
+        const blend =
+          T.MathUtils.smoothstep(-x, 80, 240) *
+          (1 - T.MathUtils.smoothstep(Math.abs(z + 440), 260, 510));
+        h += blend * Math.max(0, spur - h);
+      }
       h = levelGround(x, z, Math.max(430, h), sites);
       heights[i] = h;
       a.setY(i, h);
@@ -232,22 +256,25 @@ export function world(scene, pew) {
     geo.setAttribute("shade", new T.BufferAttribute(shade, 1));
     land = new T.Mesh(
       geo,
-      new T.ShaderMaterial({
-        uniforms: {
-          map: { value: tex },
-          desert,
-          seconds,
-          line: { value: [2790, 3600, 2310, 0, 0, 0][id] },
-          warm: { value: id === 1 ? 1 : 0 },
-        },
-        vertexShader:
-          "attribute float shade;varying float sh;varying vec3 norm;" +
-          vertex.replace("pos=", "sh=shade;norm=normal;pos="),
-        fragmentShader:
-          id === canyonId
-            ? common + canyonShader
-            : common +
-              `
+      new T.ShaderMaterial(
+        id === 0
+          ? alpineSurface(common, noise, tex, desert)
+          : {
+              uniforms: {
+                map: { value: tex },
+                desert,
+                seconds,
+                line: { value: [2790, 3600, 2310, 0, 0, 0][id] },
+                warm: { value: id === 1 ? 1 : 0 },
+              },
+              vertexShader:
+                "attribute float shade;varying float sh;varying vec3 norm;" +
+                vertex.replace("pos=", "sh=shade;norm=normal;pos="),
+              fragmentShader:
+                id === canyonId
+                  ? common + canyonShader
+                  : common +
+                    `
  varying float sh;varying vec3 norm;uniform float line,warm;
  void main(){
  vec3 d=normalize(pos-cameraPosition);float dist=distance(pos,cameraPosition);
@@ -278,7 +305,8 @@ export function world(scene, pew) {
  color=mix(color,sky(d),smoothstep(8250.,11980.,max(abs(pos.x),abs(pos.z))));
  gl_FragColor=vec4(color,1.);
  }`,
-      }),
+            },
+      ),
     );
     // Separate bounding boxes let the camera cull mountains behind the pilot.
     const material = land.material;
@@ -324,8 +352,8 @@ export function world(scene, pew) {
       return;
     }
     passes = rockPasses(land, id, height, material, noise);
-    if (id > 0) passes.push(landmark(land, id, height));
-    else {
+    if (id === canyonId) passes.push(landmark(land, id, height));
+    if (id === 0) {
       alpineVillage(land, height);
       passes.push(...alpineGates.map(gatePass));
     }
@@ -404,6 +432,7 @@ export function world(scene, pew) {
       return region === trenchId;
     },
     draw(time, gate, pos) {
+      if (region === 0) sunlight?.follow(pos);
       seconds.value = time;
       trench?.draw(time, gate, pos, pew);
     },

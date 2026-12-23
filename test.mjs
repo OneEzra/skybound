@@ -36,8 +36,16 @@ try {
     };
   });
   await p.waitForSelector("body.flight");
+  assert.equal(await p.$eval("#controller small", (e) => e.textContent), "A");
   await p.evaluate(() => (window.pad.buttons[1].pressed = false));
-  console.log("Tray and initial controller launch passed");
+  await p.waitForSelector("#controller[data-signal=ready]");
+  await p.keyboard.press("Space");
+  await p.click("#back");
+  await p.evaluate(() => (window.pad.buttons[0].pressed = true));
+  await p.waitForSelector("body.flight");
+  assert.equal(await p.$eval("#controller small", (e) => e.textContent), "B");
+  await p.evaluate(() => (window.pad.buttons[0].pressed = false));
+  console.log("Tray, A and B launches and controller labels passed");
   await p.waitForFunction(
     () =>
       document.querySelector("#score").innerText.includes("250") ||
@@ -74,6 +82,40 @@ try {
             contents:
               (await import("node:fs")).readFileSync(args.path, "utf8") +
               `
+ window.checkpoints=()=>{
+  choose(0);launch()
+  for(let i=0;i<950&&!checkpoint&&state==="fly";i++)step(.01)
+  const first = -checkpoint.flight.pos.z
+  const boosted = boosts.gates[0].used && thrust(time-firedAt) === 1 && time < 8.5 && points >= 1900
+  const boostCount=boosts.gates.filter(g=>!g.blocked).length
+  const saved = () => JSON.stringify([pos,mode,speed,heading,vy,pitch,bank,time,points,hits,near,rolled,sprint,firedAt,
+    course.map(g=>g.userData.hit),terrain.passes.map(p=>p.done)])
+  const retry = () => {
+    const original = saved()
+    choose(2);points+=100;hits++;course.at(-1).userData.hit=true
+    terrain.passes[0].done=false; boosts.gates[0].used=false
+    pos.y=terrain.height(pos.x,pos.z)
+    step(.01)
+    if(state!=="end" || !$("resume").textContent.includes("Retry")) return false
+    primaryAction()
+    return state==="fly" && original===saved() && !remaining && boosts.gates[0].used
+  }
+  const restores=retry() && retry()
+  for(let i=0;i<200&&state==="fly";i++)step(.01)
+  const clear=state==="fly"
+  // Trace the lower opening and continue beyond the final alternate ring.
+  for(let d=3500;d<4400 && state==="fly";d+=2){
+    pos.set(routeX(d,true),routeY(d,true),-d)
+    step(.01)
+  }
+  const underpass=-checkpoint.flight.pos.z
+  const alternate=checkpoint.rings[17]!==null
+  pos.set(routeX(7400),routeY(7400),-7400)
+  checkProgress()
+  const tunnel=-checkpoint.flight.pos.z
+  home()
+  return {boosted,boostCount,first,restores,clear,underpass,alternate,tunnel,reset:checkpoint===null}
+ }
  window.sim=()=>{
   change(canyonId-region) // these checks fly the Arizona canyon; Port Meridian is now the default
   choose(1);launch()
@@ -104,6 +146,13 @@ try {
     (await import("node:fs")).readFileSync("shell.html", "utf8"),
   );
   await p.addScriptTag({ content: src.outputFiles[0].text });
+  const saves = await p.evaluate(() => window.checkpoints());
+  console.log("Solo checkpoints", saves);
+  assert.ok(saves.boosted && saves.boostCount >= 5);
+  assert.ok(saves.first > 459 && saves.first < 490);
+  assert.ok(saves.restores && saves.clear && saves.reset);
+  assert.ok(saves.underpass > 4199 && saves.underpass < 4400 && saves.alternate);
+  assert.equal(saves.tunnel, saves.underpass);
   const result = await p.evaluate(() => window.sim());
   console.log("Hang glider landing:", result);
   assert.equal(result[7], "Crashed", "The Colorado River is not a landing strip");

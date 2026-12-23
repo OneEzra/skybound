@@ -41,3 +41,21 @@ assert.equal(read().lost, false);
 console.log(
   "Controller buttons, sticks, drift, reconnect and disconnect passed",
 );
+
+for (const [index, letter] of ["B", "A", "Y", "X"].entries()) {
+  pad.connected = true;
+  pad.buttons[index].pressed = true;
+  const input = read();
+  assert.equal(input.activity, letter);
+  assert.equal(input.buttonLabel(index), letter);
+  assert.ok(input.face(letter) || input.initialConfirm);
+  pad.buttons[index].pressed = false;
+  read();
+}
+read().saveMapping([2, 1, 3, 0]);
+pad.buttons[2].pressed = pad.buttons[4].pressed = true;
+const custom = read();
+assert.equal(custom.activity, "A + Button 5");
+assert.ok(custom.face("A"));
+assert.equal(custom.buttonLabel(1), "B");
+console.log("Default and remapped face labels match actions");

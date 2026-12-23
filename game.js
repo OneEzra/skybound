@@ -1,3 +1,5 @@
+import { mountainLight } from "./alpineLight.js";
+import { boostRings, boostBlur, boostStart, thrust } from "./boosts.js";
 import {
   portHit,
   weather,
@@ -39,13 +41,18 @@ document.body.append(renderer.domElement);
 scene.fog = new T.FogExp2(0x9bbad9, 0.000225);
 let light = new T.DirectionalLight(0xffecd9, 2.65);
 light.position.set(7, 10, 4);
-scene.add(light, new T.HemisphereLight(0xfffaff, 0xadc6e3, 1.68));
-let terrain = world(scene, pew),
+const fill = new T.HemisphereLight(0xfffaff, 0xadc6e3, 1.68);
+scene.add(light, fill);
+const sunlight = mountainLight(renderer, light, fill);
+let terrain = world(scene, pew, sunlight),
   pilot = new T.Group(),
   models = [0, 1, 2].map(gear);
 pilot.add(...models);
 scene.add(pilot);
 const soloRoll = barrelRoll();
+const boosts = boostRings(scene);
+const blurEdges = boostBlur(renderer);
+let firedAt = -Infinity;
 const deck = launchDeck(scene, terrain);
 let pulseUntil = 0;
 let remaining = runUp,
@@ -67,6 +74,7 @@ function resize() {
     ),
   );
   renderer.setSize(innerWidth, innerHeight);
+  blurEdges.resize();
 }
 onresize = resize;
 resize();
@@ -392,6 +400,7 @@ function setCourse() {
     g.visible = true;
     g.userData.hit = false;
   });
+  boosts.place(course, terrain);
 }
 for (let side of [-1, 1]) {
   let arr = new Float32Array(42 * 3),
@@ -515,7 +524,125 @@ function players(two) {
 }
 $("one").onclick = () => players(false);
 $("two").onclick = () => players(true);
+let checkpoint = null;
+let nextSave = 1000;
+const forkExits = forks.map((f) => f.rings.at(-1) + 25);
+
+function scheduleCheckpoint(distance) {
+  // A passage can bring the next regular save forward.
+  if (!checkpoint || distance > -checkpoint.flight.pos.z)
+    nextSave = Math.min(nextSave, distance);
+}
+
+function checkProgress() {
+  const d = -pos.z;
+  if (d < nextSave || d > -course.at(-1).position.z + 60) return;
+  // Never resume inside the sewer, a passage, a roll or a steep turn.
+  nextSave = d + 8;
+  if (region === 5 && d >= 6940 && d < 7980) return;
+  if (
+    soloRoll.angle ||
+    Math.cos(heading) < 0.6 ||
+    Math.abs(bank) > 0.65 ||
+    terrain.passes.some((p) => Math.abs(p.z - pos.z) < p.depth * 1.7)
+  )
+    return;
+
+  const flight = { pos: pos.clone(), mode, bank, pitch, heading, speed, vy };
+  // Test two seconds of hands-off flight before replacing a good save.
+  const probe = { ...flight, pos: pos.clone() };
+  for (let i = 0; i < 200; i++) {
+    const p = probe.pos;
+    if (
+      p.y - terrain.height(p.x, p.z) < 9 ||
+      (region === 5
+        ? portHit(p)
+        : terrain.passes.some(
+            (w) => Math.abs(w.z - p.z) <= w.depth * 1.7 && w.solid(p),
+          ))
+    )
+      return;
+    advance(
+      probe,
+      0.01,
+      0,
+      0,
+      terrain.height,
+      thrust(time + i * 0.01 - firedAt),
+    );
+  }
+
+  checkpoint = {
+    flight,
+    time,
+    points,
+    hits,
+    near,
+    sprint,
+    rolled,
+    pulseUntil,
+    rings: course.map((g) => (g.userData.hit ? g.userData.hitTime : null)),
+    firedAt,
+    usedBoosts: boosts.gates.map((g) => g.used),
+    passes: terrain.passes.map((p) => p.done),
+  };
+  planNextSave(d);
+  showCheckpoint("Checkpoint saved");
+}
+
+function planNextSave(d) {
+  nextSave = d + 1000;
+  if (region === 5) {
+    const exit = forkExits.find((x) => x > d + 40);
+    if (exit) scheduleCheckpoint(exit);
+  }
+}
+
+function showCheckpoint(label) {
+  const el = $("checkpoint");
+  el.textContent = label + " · " + fmt(-checkpoint.flight.pos.z) + " m";
+  el.getAnimations().forEach((a) => a.cancel());
+  el.animate(
+    [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
+    2200,
+  );
+}
+
+function retryCheckpoint() {
+  const { flight, rings, passes } = checkpoint;
+  remaining = 0;
+  firedAt = checkpoint.firedAt;
+  boosts.gates.forEach((g, i) => (g.used = checkpoint.usedBoosts[i]));
+  pos.copy(flight.pos);
+  choose(flight.mode);
+  ({ bank, pitch, heading, speed, vy } = flight);
+  ({ time, points, hits, near, sprint, rolled, pulseUntil } = checkpoint);
+  course.forEach((g, i) => {
+    g.userData.hit = rings[i] !== null;
+    g.userData.hitTime = rings[i];
+  });
+  terrain.passes.forEach((p, i) => {
+    p.done = passes[i];
+    p.entered = 0;
+  });
+  planNextSave(-pos.z);
+  geese.reset();
+  panel.reset();
+  soloRoll.reset();
+  keys = {};
+  msgUntil = 0;
+  $("toast").textContent = "";
+  startFlight();
+  showCheckpoint("Resumed");
+}
+
 function reset() {
+  checkpoint = null;
+  firedAt = -Infinity;
+  planNextSave(0);
+  $("checkpoint")
+    .getAnimations()
+    .forEach((a) => a.cancel());
   sprint = false;
   rolled = false;
   for (const b of bonusRings) b.ring.visible = true;
@@ -558,6 +685,7 @@ function change(n) {
   light.color.set(
     terrain.orbital ? 0xc6e7ff : region === canyonId ? 0xffdbac : 0xffecd9,
   );
+  sunlight.enable(region === 0);
   fauna.clear(region);
   reset();
   if (duo) stage();
@@ -603,7 +731,10 @@ function routeTip(d) {
   if (d > 2220 && d < 2460) return "Dive toward the highway";
   if (d > 3300 && d < 3630) return "Pull up · Upper skybridge";
   if (d > 4150 && d < 4480) return "Dive · Lower skybridge";
-  if (d > 5300 && d < 6510) return "Slalom · Follow the pipes";
+  if (d > 4660 && d < 5250)
+    return "Meridian Works · Fly through the loading bay";
+  if (d >= 5250 && d < 6510) return "Factory · Follow the pipe racks";
+  if (d >= 6510 && d < 6940) return "Below the factory · Enter either drain";
   if (d > 6800 && d < 7950) return "Sewer · Stay above the water";
   if (d > 8450 && d < 9050) return "Duck under the freight";
   if (wind > 0)
@@ -648,17 +779,18 @@ function windLens() {
     region === 5 && state === "fly" && !match.active && sprint
       ? bump(-pos.z, 9660, 9760, 10300, 10650)
       : 0;
-  if (strength === wind) return;
   wind = strength;
-  cam.fov = (cam.aspect < 1 ? 82 : 71) + wind * 12;
+  const fov = (cam.aspect < 1 ? 82 : 71) + wind * 12;
+  if (cam.fov === fov) return;
+  cam.fov = fov;
   cam.updateProjectionMatrix();
 }
 const districts = [
   "Mountain outskirts",
   "Suburban approach",
   "Downtown",
-  "Industrial district",
-  "Sewer tunnels",
+  "Meridian Works",
+  "Factory sewers",
   "Shipping terminal",
   "Waterfront finale",
 ];
@@ -697,7 +829,7 @@ const pathNames = [
   "High ridge",
   "Highway",
   "Skybridges",
-  "Pipe slalom",
+  "Factory floor",
   "Main sewer",
   "Cargo cranes",
   "Center span",
@@ -706,7 +838,7 @@ const detours = [
   "Ridge dive",
   "Rail arch",
   "Underpass",
-  "Stack run",
+  "Factory rafters",
   "Storm drain",
   "Freight alley",
   "Outer span",
@@ -747,7 +879,7 @@ body.flight #openForkMap:not([hidden]){top:auto;bottom:18%;font-size:11px;paddin
 @media(max-width:520px){#forkMap .leg button{padding:4px 6px}#forkMap .foot button,#forkMap #goPlan{padding:9px 8px;font-size:12px}#forkMap select{width:104px;font-size:12px}#forkMap .kicker{letter-spacing:1px;font-size:10px}#forkMap .ends{letter-spacing:0;font-size:9px}}
 </style>
 <div class="bar"><div><div class="kicker">PORT MERIDIAN · 11.5 KM</div><h2>Summit to Sea</h2></div><button id="closePlan" aria-label="Close map">✕</button></div>
-<p><strong>7 forks · 128 possible routes.</strong> Pick a path in each row. The highlighted line guides you in flight. You can switch as you fly.</p>
+<p><strong>7 forks · 128 possible routes.</strong> Pick a path in each row. Violet chevrons on the flight map mark boost rings (+750).</p>
 <div class="ends"><b>● MAIN</b><span>START</span><b>● TURQUOISE</b></div>
 <div id="legs"></div>
 <div class="ends"><span>48 rings</span><span>FINISH</span><span>2 runways</span></div>
@@ -826,7 +958,11 @@ function planCue(d) {
   );
 }
 
-change(0);
+const requestedCourse = new URLSearchParams(location.search).get("course");
+const startCourse = ranges.findIndex(
+  (name) => name.toLowerCase().replaceAll(" ", "-") === requestedCourse,
+);
+change(startCourse < 0 ? 0 : startCourse - region);
 choose(0);
 mapVisibility();
 function home() {
@@ -850,6 +986,9 @@ function launch() {
       match.start(mode, region, rules[rule].dataset.rule, secondMode ?? mode);
     }
   }
+  startFlight();
+}
+function startFlight() {
   state = "fly";
   document.body.className = duo ? "flight racing" : "flight";
   $("modal").hidden = true;
@@ -909,6 +1048,7 @@ function pause() {
 }
 $("pause").onclick = $("racePause").onclick = pause;
 function finish(reason) {
+  const retry = checkpoint && reason.startsWith("Crashed");
   state = "end";
   if (points > record) {
     record = Math.floor(points);
@@ -933,8 +1073,8 @@ function finish(reason) {
       " s</b></div><div>Best score <b>" +
       fmt(record) +
       "</b></div>",
-    "Fly again",
-    launch,
+    retry ? "Retry from " + fmt(-checkpoint.flight.pos.z) + " m" : "Fly again",
+    retry ? retryCheckpoint : launch,
   );
 }
 function toast(s) {
@@ -1098,9 +1238,11 @@ function pollPad() {
   }
   const inFlight = state !== "home";
   if (pad.pressed(10) || (inFlight && pad.face("Y"))) music.toggle();
-  if (duo && pads[1].face("X")) tryRoll(1);
-  if (pad.pressed(11) || (inFlight && pad.face("X") && !tryRoll(0)))
-    music.next();
+  if (pad.pressed(11)) music.next();
+  if (state === "fly") {
+    if (pad.face("X")) tryRoll(0);
+    if (duo && pads[1].face("X")) tryRoll(1);
+  }
   if (!$("modal").hidden && state === "end") {
     for (const p of duo ? pads : [pad]) {
       if (p.face("B") || p.pressed(8)) return home();
@@ -1184,7 +1326,14 @@ function step(dt) {
   const turn = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) || pad.turn,
     pull = (keys.s ? 1 : 0) - (keys.w ? 1 : 0) || pad.pull;
   const flight = { pos, bank, pitch, heading, speed, vy, mode };
-  const { agl, lift } = advance(flight, dt, turn, pull, terrain.height);
+  const { agl, lift } = advance(
+    flight,
+    dt,
+    turn,
+    pull,
+    terrain.height,
+    thrust(time - firedAt),
+  );
   ({ bank, pitch, heading, speed, vy } = flight);
   time += dt;
   soloRoll.step(pos, heading, dt);
@@ -1249,6 +1398,7 @@ function step(dt) {
     const gate = terrain.passes.find((p) => p.gate?.d === 439);
     if (!gate.done) {
       gate.done = true;
+      scheduleCheckpoint(465);
       points += 1800;
       ding();
       toast("+1,800 · Expert arch");
@@ -1276,6 +1426,7 @@ function step(dt) {
       pass.entered = Math.sign(dz);
     if (pass.entered * dz < -pass.depth * 1.13) {
       pass.done = true;
+      if (pass.entered > 0) scheduleCheckpoint(-pass.z + pass.depth * 1.7 + 8);
       points += pass.gate?.points || 500;
       ding();
       toast(
@@ -1313,15 +1464,28 @@ function step(dt) {
       points += 500;
       finish("Safe landing");
     } else finish("Crashed");
+    return;
   }
+  if (boosts.fire(pos, heading)) {
+    firedAt = boostStart(time, firedAt);
+    points += 750;
+    toast("+750 · Boost ring");
+    ding();
+  }
+  checkProgress();
 }
 let last = performance.now();
 function frame(now) {
+  boosts.draw(pos, !duo);
   windLens();
   sectionHUD();
   mapVisibility();
   if (region === 5) {
-    weather(pos, match.active ? match.players[0].time : time);
+    weather(
+      pos,
+      match.active ? match.players[0].time : time,
+      match.active ? match.players.map((p) => p.pos) : undefined,
+    );
     if (!match.active) showChoices(pos, course);
   }
   if (region === 0) alpineTick(match.active ? match.players[0].time : time);
@@ -1361,14 +1525,16 @@ function frame(now) {
     panel.update(
       time + landing.rollTime,
       pos,
-      remaining > 0 ? railSpeed : speed,
-      remaining > 0 ? 0 : vy,
+      remaining > 0 ? railSpeed : speed * (1 + thrust(time - firedAt)),
+      remaining > 0 ? 0 : vy * (1 + thrust(time - firedAt)),
       heading,
       bank * 0.85,
       course,
       mode,
       terrain.passes,
       landing.remaining,
+      null,
+      boosts.gates,
     );
     $("score").innerHTML =
       "<div>" +
@@ -1474,6 +1640,7 @@ function frame(now) {
   terrain.draw(time, course.at(-1).userData, pos);
   if (region !== 5 && !terrain.orbital) fauna.update(pos, time);
   renderer.render(scene, cam);
+  if (state === "fly") blurEdges.draw(thrust(time - firedAt));
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

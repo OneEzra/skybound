@@ -101,11 +101,10 @@ export function signal(slot, openTest) {
       for (let j = 0; j < count; j++) {
         if (!group.children[j]) {
           const key = document.createElement("span");
-          key.textContent = j + 1;
           group.append(key);
         }
         const button = pad.buttons[j];
-        if (j < 4) text(group.children[j], "ABXY"[input.mapping.indexOf(j)]);
+        text(group.children[j], input.buttonLabel(j));
 
         group.children[j].classList.toggle(
           "lit",

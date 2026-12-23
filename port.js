@@ -1,3 +1,5 @@
+import { fleet, highwayTraffic, train as railTraffic } from "./vehicles.js";
+import { factory, factoryStart } from "./factory.js";
 import * as T from "three";
 import { glide } from "./alps.js";
 // Each pair shares a ring index. Each detour eases back to the main line.
@@ -24,8 +26,8 @@ const forks = [
     offset: (d) => [portX(d), glide(d) - 29],
   },
   {
-    name: "Stack run",
-    tip: "Pipe slalom · Climb over",
+    name: "Factory rafters",
+    tip: "Weave through the pipes · Climb above the pipes",
     range: [5220, 5580, 6100, 6390],
     rings: [5609, 5844, 6079],
     offset: (d) => [portX(d) - 9, glide(d) + 54],
@@ -142,11 +144,11 @@ function roadY(d) {
 function buildHighway(parent, box) {
   // Joined strips share endpoints, including along the bends and grade changes.
   const colors = new Map();
-  function strip(d, e, left, right, h, color) {
+  function strip(d, e, left, right, h, color, h2 = h) {
     const a = [roadX(d) + left, roadY(d) + h, -d],
-      b = [roadX(d) + right, a[1], -d],
+      b = [roadX(d) + right, roadY(d) + h2, -d],
       c = [roadX(e) + left, roadY(e) + h, -e],
-      f = [roadX(e) + right, c[1], -e];
+      f = [roadX(e) + right, roadY(e) + h2, -e];
     if (!colors.has(color)) colors.set(color, []);
     colors.get(color).push(...a, ...b, ...c, ...c, ...b, ...f);
   }
@@ -157,18 +159,37 @@ function buildHighway(parent, box) {
     strip(d, d + 6, -15, 15, 0, ink);
     strip(d, d + 6, -0.3, 0.3, 0.13, gold);
     for (const side of [-1, 1]) {
+      // Continuous edge girders and guardrails follow the road grade.
+      strip(d, d + 6, side * 15, side * 15, 0, 0x454d5d, -1.38);
+      strip(d, d + 6, side * 14.87, side * 14.87, 0.65, 0x8595a3, 1.13);
+      strip(d, d + 6, side * 14.65, side * 15.05, 1.13, 0xd0d3c9);
+      if (d % 12 === 0) {
+        box(
+          roadX(d) + side * 14.87,
+          roadY(d) + 0.5,
+          d,
+          0.22,
+          1.2,
+          0.28,
+          0x435166,
+        );
+        box(
+          roadX(d) + side * 14.87,
+          roadY(d) + 1.17,
+          d,
+          0.35,
+          0.14,
+          0.39,
+          0xffad35,
+        );
+      }
       strip(d, d + 6, side * 14 - 0.35, side * 14 + 0.35, 0.14, cream);
       if (d % 12 === 0)
         strip(d, d + 6, side * 7 - 0.17, side * 7 + 0.17, 0.12, cream);
     }
     if (d % 36 === 0) {
       box(roadX(d), roadY(d) - 21, d, 5, 40, 6, 0x596275);
-      box(roadX(d), roadY(d) - 2, d, 28, 3, 6, 0x53606a);
-    }
-    if (d > 1500 && d % 108 === 0) {
-      const x = roadX(d) + (d % 216 ? 10 : -10);
-      box(x, roadY(d) + 1.4, d, 3.8, 2.8, 7, d % 324 ? cream : 0xda562c);
-      box(x, roadY(d) + 1.6, d - 3.54, 3.6, 1, 0.2, ink);
+      box(roadX(d), roadY(d) - 2.52, d, 27, 2.74, 5, 0x53606a, false, 0, true);
     }
   }
   for (const [color, data] of colors) {
@@ -202,41 +223,96 @@ function flightFeatures(parent, box) {
       parent.add(ring);
       bonusRings.push({ d, ring, index: (d - 204) / 235, name: f.name });
     }
-  // A ridge separating the high line from a lower avalanche gallery.
+  // Join the cut rock faces along the highway instead of stacking blocks.
+  const points = [],
+    colors = [];
+  function section(d) {
+    const top = ridgeTop(d);
+    return [-1, 1]
+      .map((side) =>
+        [0, 0.3, 0.63, 0.92, 1].map((t, k) => [
+          portX(d) + side * (12 + (1 - t) * (3 + 1.3 * Math.sin(d * 0.17 + k))),
+          T.MathUtils.lerp(glide(d) - 84, top, t),
+          -d,
+        ]),
+      )
+      .map((row, i) => (i ? row.reverse() : row))
+      .flat();
+  }
+  function face(a, b, c, tint) {
+    const color = new T.Color(tint);
+    points.push(...a, ...b, ...c);
+    for (let j = 0; j < 3; j++) colors.push(color.r, color.g, color.b);
+  }
+  let prev = section(710);
   for (let d = 710; d < 1090; d += 10) {
+    const next = section(d + 10);
+    for (let k = 1; k < next.length; k++) {
+      const tint =
+        k === 5
+          ? 0x51734d
+          : [0x625b55, 0x81776c, 0x766c62, 0x6c625a][(d / 10 + k * 3) % 4];
+      face(prev[k - 1], prev[k], next[k], tint);
+      face(prev[k - 1], next[k], next[k - 1], tint);
+      if (d === 710 || d === 1080) {
+        const edge = d === 710 ? prev : next;
+        face(edge[0], edge[k - 1], edge[k], 0x75695f);
+      }
+    }
+    prev = next;
     const x = portX(d),
       y = glide(d);
-    const h = 21 + 31 * bump(d, 710, 795, 1000, 1090) + Math.sin(d / 21) * 4;
-    for (let level = 0; level < 4; level++) {
-      const z = d + level * 1.7;
+    box(
+      portX(d + 5) + 43,
+      glide(d + 5) - 12,
+      d + 5,
+      64,
+      4,
+      10.03,
+      0x394552,
+      true,
+      0,
+      true,
+    );
+    for (const offset of [20, 59])
       box(
-        x,
-        y - 53 + level * 8,
-        z,
-        32 - level * 2,
-        16,
-        12,
-        level % 2 ? 0x706b61 : 0x5e5a52,
+        portX(d + 5) + offset,
+        glide(d + 5) - 14.1,
+        d + 5,
+        0.61,
+        0.29,
+        8,
+        0x47e5cd,
+        false,
+        0,
+        true,
       );
-    }
-    box(x, y - 76 + h, d, 23, 2 * h, 12, 0x534d47, true);
-    box(x, y - 76 + h * 2, d, 24, 2, 12, 0x51734d);
-    for (const side of [-1, 1])
-      box(
-        x + side * 11,
-        y - 77 + h * 2,
-        d,
-        1.5,
-        1,
-        10,
-        side === 1 ? 0x31eace : 0xfa8622,
-      );
-    box(x + 43, y - 12, d, 64, 4, 11, 0x394552, true);
     if (d % 40 === 0) {
       box(x + 70, y - 48, d, 5, 74, 6, 0x617581, true);
       box(x + 67, y - 35, d, 1, 22, 6, 0x23eedc);
     }
   }
+  const rock = new T.BufferGeometry();
+  rock.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+  rock.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  rock.computeVertexNormals();
+  parent.add(
+    new T.Mesh(
+      rock,
+      new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }),
+    ),
+  );
+}
+function ridgeTop(d) {
+  return (
+    glide(d) - 33 + 62 * bump(d, 710, 795, 1000, 1090) + 8 * Math.sin(d / 21)
+  );
+}
+function ridgeHit(p) {
+  const d = -p.z;
+  if (d < 710 || d > 1090) return false;
+  const t = T.MathUtils.smoothstep(p.y, glide(d) - 84, ridgeTop(d));
+  return Math.abs(p.x - portX(d)) < 12 + 3 * (1 - t) && p.y < ridgeTop(d);
 }
 
 function addDistricts(parent, box, passage, rand) {
@@ -247,16 +323,9 @@ function addDistricts(parent, box, passage, rand) {
     glass = 0x2f6376,
     steel = 0x64737e,
     mint = 0x48e8dc;
-  const geo = new T.BoxGeometry(1, 1, 1),
-    paint = new T.MeshStandardMaterial({ roughness: 0.73 }),
-    moves = [];
-  function moving(group, x, y, z, w, h, l, color) {
-    const m = new T.Mesh(geo, paint.clone());
-    m.material.color.set(color);
-    m.scale.set(w, h, l);
-    m.position.set(x, y, z);
-    group.add(m);
-  }
+  const paint = new T.MeshStandardMaterial({ roughness: 0.73 }),
+    moves = [],
+    make = fleet();
   function train(d, freight) {
     const y = glide(d) + 29;
     box(0, y - 3, d, 1040, 5, 9, black, true);
@@ -264,29 +333,7 @@ function addDistricts(parent, box, passage, rand) {
       box(x + portX(d), y - 87, d, 6, 166, 7, steel, true);
       box(x + portX(d), y - 7, d, 17, 5, 9, white);
     }
-    const cars = new T.Group();
-    parent.add(cars);
-    for (let j = 0; j < 10; j++) {
-      moving(
-        cars,
-        -j * 20,
-        3,
-        0,
-        19,
-        5.3,
-        5,
-        freight ? [red, gold, glass][j % 3] : white,
-      );
-      moving(cars, -j * 20, 3.8, 2.6, 17, 1.8, 0.25, freight ? steel : black);
-      moving(cars, -j * 20, 1.7, 2.6, 19, 0.7, 0.28, red);
-    }
-    moves.push((t) =>
-      cars.position.set(
-        (((t - d / 52) * 26 + 580 + 980 * 8) % 980) - 490,
-        y,
-        -d,
-      ),
-    );
+    moves.push(railTraffic(parent, make, box, d, y, freight));
   }
   // Hillside pines and homes along a winding elevated road.
   const trees = [],
@@ -319,6 +366,7 @@ function addDistricts(parent, box, passage, rand) {
   });
   parent.add(grove);
   buildHighway(parent, box);
+  moves.push(highwayTraffic(parent, make, roadX, roadY));
   flightFeatures(parent, box);
   for (let d = 150; d < 3040; d += 48)
     for (const s of [-1, 1])
@@ -381,26 +429,7 @@ function addDistricts(parent, box, passage, rand) {
     for (let k = -5; k <= 5; k++) box(x, y + k * 12, d, 8, 1, 8, black);
     box(x - 70, y + 53, d, 0.7, 23, 0.7, black);
   }
-  // Furnace stacks, heat exchangers, transfer pipes and a conveyor.
-  for (let d = 5300; d < 6840; d += 120)
-    for (const s of [-1, 1]) {
-      const x = portX(d) + s * (113 + rand() * 24),
-        y = glide(d);
-      box(x, y - 65, d, 80, 74, 103, steel, true);
-      for (let j = 0; j < 5; j++)
-        box(x, y - 26, d + 18 * j - 36, 83, 5, 8, white);
-      for (let j = 0; j < 11; j++)
-        box(x, y - 20 + j * 12, d, 13, 12, 13, j % 2 ? white : red, true);
-      for (let k = 0; k < 14; k++) {
-        const radius = 31 - 12 * Math.sin(k / 6);
-        const m = new T.Mesh(
-          new T.CylinderGeometry(radius - 0.5, radius + 1, 10, 22),
-          new T.MeshStandardMaterial({ color: 0x899295 }),
-        );
-        m.position.set(x + s * 83, y - 72 + k * 9, -d);
-        parent.add(m);
-      }
-    }
+  factory(parent, box, inlet, outlet);
   for (const d of [5609, 6079, 6549]) {
     const x = routeX(d),
       y = routeY(d);
@@ -427,7 +456,7 @@ function addDistricts(parent, box, passage, rand) {
         box(s * k, y + (h + 34) / 2, d - 12, 0.85, h - 34, 0.85, steel);
     }
   }
-  return (t) => moves.forEach((update) => update(t));
+  return (t, viewers) => moves.forEach((update) => update(t, viewers));
 }
 
 // A solid embankment with two bored channels. Coordinates follow the descending valley.
@@ -442,7 +471,7 @@ function sewerHit(p) {
   if (d < inlet || d > outlet) return false;
   const x = p.x - portX(d),
     y = p.y - glide(d);
-  if (x < -64 || x > 118 || y > 42) return false;
+  if (Math.abs(p.x) > 205 || y > 42) return false;
   return !bores.some((b) => {
     const h = y - b.y,
       w = Math.abs(x - b.x);
@@ -624,35 +653,23 @@ function sewer(parent, box) {
       quad(wall(d, -100), wall(d, 42), wall(d + 10, 42), wall(d + 10, -100));
     }
   }
-  // Sloped turf over the vaults and retaining wings sunk into the valley floor.
-  function bank(d, x) {
-    const t = Math.min(1, (d - inlet) / 95, (outlet - d) / 95);
-    const h =
-      42 +
-      t *
-        (13 +
-          8 * Math.sin(d * 0.063 + x * 0.036) +
-          5 * Math.cos(d * 0.09 - x * 0.08));
-    const fall = Math.max(0, x - 118, -64 - x);
-    return point(d, x, h - fall * (x < 0 ? 12 : 1.1), x, d, 5);
-  }
-  for (let d = inlet; d < outlet; d += 10) {
-    const spans = [
-      -76, -64, -46, -24, 0, 25, 48, 69, 90, 118, 148, 175, 212, 263,
-    ];
-    for (let j = 1; j < spans.length; j++) {
-      const a = spans[j - 1],
-        b = spans[j];
-      quad(bank(d, a), bank(d, b), bank(d + 10, b), bank(d + 10, a));
-    }
-  }
+  // Concrete wings seal both ends of the basement up to the factory walls.
   for (const end of [inlet, outlet]) {
-    const toe = (x, h) => point(end, x, h, x, h, 4);
-    for (const [a, b] of [
-      [-76, -64],
-      [118, 263],
-    ])
-      quad(bank(end, a), bank(end, b), toe(b, -102), toe(a, -102));
+    for (const [left, right] of [
+      [-205, portX(end) - 64],
+      [portX(end) + 118, 205],
+    ]) {
+      box(
+        (left + right) / 2,
+        glide(end) - 19,
+        end,
+        right - left,
+        122,
+        3,
+        0x475762,
+        true,
+      );
+    }
     const X = portX(end),
       Y = glide(end);
     box(X + 27, Y + 42, end, 184, 2, 4, 0x737769);
@@ -701,11 +718,13 @@ function makePort(parent, scene) {
     light = 0xffcc78,
     signal = 0xff522a,
     fog = 0x8197a7;
-  function box(x, y, d, w, h, l, c, solid = false, angle = 0) {
+  function box(x, y, d, w, h, l, c, solid = false, angle = 0, graded = false) {
     obj.position.set(x, y, -d);
     obj.scale.set(w, h, l);
     obj.rotation.z = angle;
     obj.updateMatrix();
+    const slope = graded ? glide(0) - glide(1) : 0;
+    obj.matrix.elements[9] += slope * l;
     boxes.push([obj.matrix.clone(), c]);
     if (solid)
       for (
@@ -714,13 +733,16 @@ function makePort(parent, scene) {
         k++
       ) {
         if (!bins.has(k)) bins.set(k, []);
-        bins.get(k).push([x, y, d, w / 2 + 0.55, h / 2 + 0.55, l / 2 + 0.55]);
+        bins
+          .get(k)
+          .push([x, y, d, w / 2 + 0.55, h / 2 + 0.55, l / 2 + 0.55, slope]);
       }
   }
   portHit = (p) =>
     (-p.z < 8112 &&
       Math.abs(p.x - roadX(-p.z)) < 15 &&
       Math.abs(p.y - roadY(-p.z)) < 1.3) ||
+    ridgeHit(p) ||
     sewerHit(p) ||
     hoists.some(
       ({ hoist: h }) =>
@@ -729,8 +751,10 @@ function makePort(parent, scene) {
         Math.abs(p.x - h.position.x) < 17,
     ) ||
     (bins.get(Math.floor(-p.z / 50)) || []).some(
-      ([x, y, d, w, h, l]) =>
-        Math.abs(p.x - x) < w && Math.abs(p.y - y) < h && Math.abs(p.z + d) < l,
+      ([x, y, d, w, h, l, slope]) =>
+        Math.abs(p.x - x) < w &&
+        Math.abs(p.y - y - slope * (p.z + d)) < h &&
+        Math.abs(p.z + d) < l,
     );
   // Buildings occupy staggered blocks on a descending waterfront boulevard.
   for (let d = 3100; d < 5240; d += 80)
@@ -928,13 +952,18 @@ function makePort(parent, scene) {
     rain.setMatrixAt(j, obj.matrix);
   }
   parent.add(rain);
-  weather = (p, t) => {
-    animate(t);
+  weather = (p, t, viewers = [p]) => {
+    animate(t, viewers);
     updateWater(t);
     for (const { hoist, y, d } of hoists)
       hoist.position.y = y + 23 + 8 * Math.sin(t * 0.95 + d);
     rain.visible =
-      !(p.z <= -inlet && p.z >= -outlet && p.y < glide(-p.z) + 42) &&
+      !(
+        p.z <= -factoryStart &&
+        p.z >= -outlet &&
+        Math.abs(p.x) < 205 &&
+        p.y < glide(-p.z) + 117
+      ) &&
       p.z < -2800 &&
       p.z > -10600;
     rain.position.set(p.x, p.y + 36 - ((t * 39) % 72), p.z);

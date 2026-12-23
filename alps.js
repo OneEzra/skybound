@@ -1,3 +1,5 @@
+import { firTier, masonry, forest } from "./alpineLight.js";
+import { alpineCoach } from "./vehicles.js";
 import * as T from "three";
 // The bridge openings and tunnel walls share coordinates with flight collision tests.
 const alpineGates = [
@@ -199,6 +201,10 @@ function courseX(d) {
     139 * T.MathUtils.smoothstep(d, 1900, 2789)
   );
 }
+// Both ends lie inside solid terrain, beyond the covered approaches.
+const railStart = -135,
+  railEnd = 2560;
+const portals = [-95, 2495];
 function railway(d) {
   const span = Math.min(...crossings.map((c) => Math.abs(c - d)));
   const turn = Math.tanh((909 - d) / 64) * Math.tanh((1849 - d) / 64);
@@ -217,7 +223,9 @@ function railway(d) {
     courseX(d) +
       side +
       210 * T.MathUtils.smoothstep(d, 2110, 2460) +
-      150 * (1 - T.MathUtils.smoothstep(d, 0, 195)),
+      150 * (1 - T.MathUtils.smoothstep(d, 0, 195)) +
+      0.003 * Math.min(0, d) ** 2 +
+      0.0048 * Math.max(0, d - 2300) ** 2,
     glide(d) - 8 + 61 * (1 - T.MathUtils.smoothstep(span, 65, 405)),
     -d,
   );
@@ -252,19 +260,8 @@ function alpineVillage(parent, height) {
   const rand = () =>
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const cube = new T.BoxGeometry(1, 1, 1),
-    fir = new T.CylinderGeometry(0, 1, 1, 14),
+    fir = firTier(),
     batch = new Map();
-  const tips = fir.attributes.position;
-  for (let j = 0; j < tips.count; j++) {
-    const x = tips.getX(j),
-      z = tips.getZ(j),
-      angle = Math.atan2(z, x);
-    if (tips.getY(j) < 0) {
-      const r = 0.87 + 0.18 * Math.cos(7 * angle) + 0.08 * Math.sin(3 * angle);
-      tips.setXYZ(j, x * r, -0.38 - 0.12 * Math.cos(7 * angle), z * r);
-    }
-  }
-  fir.computeVertexNormals();
   const dummy = new T.Group();
   function part(x, y, z, w, h, d, color, rz = 0, ry = 0, shape = cube) {
     dummy.position.set(x, y, z);
@@ -276,6 +273,10 @@ function alpineVillage(parent, height) {
   }
   function finish(target) {
     for (const [geo, items] of batch) {
+      if (geo === fir) {
+        forest(target, geo, items);
+        continue;
+      }
       const mesh = new T.InstancedMesh(
         geo,
         new T.MeshStandardMaterial({ roughness: 1 }),
@@ -285,6 +286,8 @@ function alpineVillage(parent, height) {
         mesh.setMatrixAt(j, matrix);
         mesh.setColorAt(j, new T.Color(color));
       });
+      masonry(mesh.material);
+      mesh.castShadow = mesh.receiveShadow = true;
       target.add(mesh);
     }
     batch.clear();
@@ -422,7 +425,7 @@ function alpineVillage(parent, height) {
       len = Math.hypot(dx, 1);
     return p.add(new T.Vector3(side / len, rise, (side * dx) / len));
   }
-  for (let d = 0; d < 2440; d += 5) {
+  for (let d = railStart; d < railEnd; d += 5) {
     const p = point(d),
       bottom = height(p.x, p.z);
     const span = Math.min(...crossings.map((c) => Math.abs(c - d)));
@@ -455,12 +458,84 @@ function alpineVillage(parent, height) {
         0.27,
         0x533b32,
       );
-    if (d % 40 === 0 && span > 47 && p.y > bottom + 4) {
-      const h = p.y - bottom;
-      part(p.x, bottom + h / 2 - 5, p.z, 6, h + 6, 6, stone);
-      part(p.x, p.y - 5, p.z, 10, 4, 10, slate);
-      part(p.x, bottom + h * 0.23 - 5, p.z, 8, h * 0.46 + 8, 8, stone);
+    if (d < portals[0] || d >= portals[1]) {
+      // Snow sheds follow the grade right into the hillside.
+      for (const s of [-1, 1]) {
+        girder(
+          point(d, s * 4.6, 2.4),
+          point(d + 5, s * 4.6, 2.4),
+          2.2,
+          11,
+          slate,
+        );
+      }
+      girder(point(d, 0, 8), point(d + 5, 0, 8), 12, 2, stone);
+      girder(point(d, 0, 9.25), point(d + 5, 0, 9.25), 12.5, 0.7, snow);
+      girder(point(d, 0, -2.5), point(d + 5, 0, -2.5), 11.8, 2, stone);
     }
+    if (d % 40 === 0 && span > 47 && p.y > bottom + 4) {
+      let foot = bottom;
+      for (const x of [-4, 4])
+        for (const z of [-4, 4])
+          foot = Math.min(foot, height(p.x + x, p.z + z));
+      const h = p.y - foot;
+      part(p.x, foot + h / 2 - 5, p.z, 6, h + 6, 6, stone);
+      part(p.x, p.y - 5, p.z, 10, 4, 10, slate);
+      part(p.x, p.y - 3.48, p.z, 10.24, 0.32, 10.24, snow);
+      part(p.x, p.y - 7.25, p.z, 8.7, 0.65, 8.7, stone);
+      part(p.x, foot + h * 0.23 - 5, p.z, 8, h * 0.46 + 8, 8, stone);
+    }
+  }
+  // Stone entrance frames and signal lamps mark the two tunnel mouths.
+  for (const d of portals) {
+    const p = railway(d);
+    const yaw = -Math.atan(railway(d + 1).x - p.x);
+    const outward = d < 0 ? -1 : 1;
+    function block(x, y, z, w, h, l, color) {
+      const lateral = x * Math.cos(yaw) + z * Math.sin(yaw);
+      const along = z * Math.cos(yaw) - x * Math.sin(yaw);
+      part(p.x + lateral, p.y + y, p.z + along, w, h, l, color, 0, yaw);
+    }
+    let base = -5;
+    for (const x of [-8, 0, 8])
+      for (const z of [-3, 3])
+        base = Math.min(
+          base,
+          height(
+            p.x + x * Math.cos(yaw) + z * Math.sin(yaw),
+            p.z + z * Math.cos(yaw) - x * Math.sin(yaw),
+          ) -
+            p.y -
+            8,
+        );
+    block(0, (base - 2) / 2, 0, 16, -base - 2, 6, stone);
+    for (const s of [-1, 1]) {
+      block(s * 5.8, 3, 0, 4.6, 11, 5, stone);
+      for (let j = 0; j < 8; j++)
+        block(
+          s * 5.8,
+          -1.4 + j * 1.31,
+          2.55 * outward,
+          4.7,
+          1.22,
+          0.4,
+          j % 2 ? 0xaca08d : 0x9c9080,
+        );
+      block(4.38 * s, 4.9, 2.88 * outward, 0.95, 2.1, 0.6, slate);
+      block(4.38 * s, 5.28, 3.21 * outward, 0.58, 0.58, 0.16, 0xffbd36);
+    }
+    block(0, 8.6, 0, 17, 3, 6, slate);
+    block(0, 10.35, 0, 17.4, 0.7, 6.4, snow);
+    for (let j = -5; j <= 5; j++)
+      block(
+        j * 1.47,
+        8.54,
+        3.05 * outward,
+        1.4,
+        1.96,
+        0.32,
+        j % 2 ? 0xa39885 : 0xb7ab98,
+      );
   }
   // Dense, uneven fir stands with smaller saplings and interrupted snow lines.
   for (let j = 0; j < 2700; j++) {
@@ -477,20 +552,21 @@ function alpineVillage(parent, height) {
       tint = [0x174638, 0x2e5042, 0x254337, 0x416250][j % 4];
     part(x, y + h * 0.15, -d, 0.8, h * 0.64, 0.8, wood);
     for (let k = 0; k < 5; k++) {
-      const radius = h * (0.19 - k * 0.026),
+      const radius = h * (0.225 - k * 0.035),
         level = y + h * (0.28 + k * 0.14);
-      part(x, level, -d, radius, h * 0.36, radius, tint, 0, rand() * 3, fir);
-      if (k > 1 && rand() < 0.39)
+      const angle = rand() * 6.28;
+      part(x, level, -d, radius, h * 0.36, radius, tint, 0, angle, fir);
+      if (k > 0 && rand() < 0.57)
         part(
           x,
-          level + h * 0.049,
+          level + h * 0.019,
           -d,
-          radius * 0.87,
+          radius * 0.92,
           h * 0.32,
-          radius * 0.88,
+          radius * 0.92,
           0xd7e6ef,
           0,
-          rand() * 3,
+          angle,
           fir,
         );
     }
@@ -500,27 +576,44 @@ function alpineVillage(parent, height) {
   addPass(part, girder, height, rand, parent);
   finish(parent);
   const cars = [];
+  const coach = alpineCoach();
   for (let j = 0; j < 8; j++) {
     const car = new T.Group();
-    parent.add(car);
+    const body =
+      j === 0
+        ? alpineCoach(true)
+        : j === 7
+          ? cars[0].children[0].clone()
+          : coach.clone();
+    if (j === 7) body.rotation.y = Math.PI / 2;
+    car.add(body);
     cars.push(car);
-    part(0, 2.7, 0, 18, 4.4, 4.3, 0xce211c);
-    part(0, 5, 0, 18, 0.45, 4.4, 0xe8e6de);
-    part(0, 1.8, 0, 18.1, 0.45, 4.4, snow);
-    for (let s of [-1, 1]) {
-      for (let x = -7; x <= 7; x += 2)
-        part(x, 3.4, s * 2.18, 1.6, 1.65, 0.12, 0x172b42);
-      part(s * 9, 3.4, 0, 0.12, 1.85, 3.8, 0x172b42);
-      part(s * 6, 0.55, 0, 3, 1.1, 3.9, slate);
-      if (!j) part(9.1, 1.55, s * 1.45, 0.18, 0.5, 0.55, 0xffed9a);
-    }
-    finish(car);
+    parent.add(car);
+  }
+  // Beyond the last flyunder the line swings across the slope. Advance by
+  // track length here so the turn does not suddenly accelerate the train.
+  const bendStart = 2300;
+  const distances = [0];
+  for (let d = bendStart; d < railEnd + 160; d++)
+    distances.push(distances.at(-1) + railway(d).distanceTo(railway(d + 1)));
+  function enginePosition(seconds) {
+    const d = 248 + 41 * seconds;
+    if (d <= bendStart) return d;
+    const length = d - bendStart;
+    const i = distances.findIndex((v) => v >= length);
+    if (i < 0) return railEnd + 160;
+    return (
+      bendStart +
+      i -
+      1 +
+      (length - distances[i - 1]) / (distances[i] - distances[i - 1])
+    );
   }
   alpineTick = (seconds) => {
-    const front = 248 + 41 * seconds;
+    const front = enginePosition(seconds);
     let d = front;
     for (const car of cars) {
-      car.visible = d > 0 && d < 2435;
+      car.visible = d > railStart && d < railEnd;
       const p = railway(d),
         t = railway(d + 1).sub(p);
       car.position.copy(p);
@@ -530,7 +623,10 @@ function alpineVillage(parent, height) {
         Math.atan2(t.y, Math.hypot(t.x, 1)),
         "YXZ",
       );
-      d -= 18.75 / t.length();
+      // Fit the coupler spacing to the bend between successive cars.
+      let gap = 18.75 / t.length();
+      for (let i = 0; i < 2; i++) gap *= 18.75 / p.distanceTo(railway(d - gap));
+      d -= gap;
     }
   };
   alpineTick(0);
@@ -540,6 +636,8 @@ export {
   alpineTick,
   glide,
   crossings,
+  railStart,
+  railEnd,
   courseX,
   railway,
   alpineFloor,

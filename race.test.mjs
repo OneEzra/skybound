@@ -169,7 +169,14 @@ try {
         ),
     );
   };
+  const station = () =>
+    p.$eval('#stations [aria-pressed="true"]', (e) => e.textContent);
+  const originalStation = await station();
   await tap(0, 3);
+  assert.equal(await station(), originalStation, "Centered X changed station");
+  assert.equal(await p.$eval("#power", (e) => e.textContent), "Off");
+  await tap(0, 11);
+  assert.notEqual(await station(), originalStation);
   assert.equal(await p.$eval("#power", (e) => e.textContent), "On");
   await tap(0, 2);
   assert.equal(await p.$eval("#power", (e) => e.textContent), "Off");
