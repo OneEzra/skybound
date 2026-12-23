@@ -60,6 +60,16 @@ export function recoveryPath(p, terrain) {
     x = trenchX(-z);
     const look = speed * 3;
     const heading = Math.atan2(trenchX(-z + look) - x, look);
+    // A landmark gate just ahead (the docking collar) sits on the bend:
+    // aim through its centre, or the chord line clips its rim.
+    const gate = terrain.passes
+      .filter((w) => w.gate && w.z < z && w.z > z - look * 2)
+      .sort((a, b) => b.z - a.z)[0];
+    if (gate)
+      return {
+        start: new Vector3(x + lane, gate.y, z),
+        heading: Math.atan2(gate.x - x - lane, z - gate.z),
+      };
     return { start: new Vector3(x + lane, 3450, z), heading };
   }
   const start = new Vector3(x + lane, 0, z);

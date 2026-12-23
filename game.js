@@ -595,7 +595,7 @@ function routeTip(d) {
   if (
     active &&
     Math.hypot(routeX(d, true) - pos.x, routeY(d, true) - pos.y) <
-      Math.hypot(mainX(d) - pos.x, mainY(d) - pos.y)
+      Math.hypot(routeX(d) - pos.x, routeY(d) - pos.y)
   )
     return active.name + " · +1,200 per ring";
   if (d > 1460 && d < 2060 && !rolled)

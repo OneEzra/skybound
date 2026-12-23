@@ -75,6 +75,7 @@ try {
               (await import("node:fs")).readFileSync(args.path, "utf8") +
               `
  window.sim=()=>{
+  change(canyonId-region) // these checks fly the Arizona canyon; Port Meridian is now the default
   choose(1);launch()
   const wall=terrain.passes[0];pos.set(wall.x+wall.width*1.55,wall.y,wall.z);step(.01)
   const collision=[$('title').textContent,terrain.passes.some(p=>p.solid(pos))]

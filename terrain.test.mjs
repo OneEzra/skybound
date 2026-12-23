@@ -24,6 +24,12 @@ for (let id = 0; id < 3; id++) {
         "blocked " + pass.kind + " in " + id,
       );
     }
+    // Rock passes have walls and (except clefts) a roof. Rail crossings and
+    // landmark gates are open-sided: only their flight path is checked above.
+    if (!["arch", "cleft", "tunnel"].includes(pass.kind)) {
+      count++;
+      continue;
+    }
     for (let s of [-1, 1])
       assert.ok(
         pass.solid(

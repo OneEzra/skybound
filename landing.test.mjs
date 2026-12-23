@@ -19,7 +19,7 @@ window.checkPaths=()=>{
      const f={mode:m,pos:start,heading,bank:0,pitch:0,speed:cruise[m],vy:-sink[m]}
      for(let n=0;n<300;n++){
        advance(f,.01,0,0,terrain.height)
-       if(start.y-terrain.height(start.x,start.z)<10||terrain.passes.some(w=>w.solid(start)))throw Error("Blocked restart")
+       if(start.y-terrain.height(start.x,start.z)<10||terrain.passes.some(w=>w.solid(start)))throw Error("Blocked restart near "+(wall.gate?.name||wall.kind)+" in region "+region+" for gear "+m)
      }
    }
   }
@@ -28,7 +28,7 @@ function approach(gear=0,miss=false){
  home();choose(gear);launch()
  for(let i=0;i<14;i++)onRail(pos,gear,remaining=Math.max(0,remaining-.1),terrain.launchY);step(.05)
  if(remaining>0||pos.z>=0)throw Error("Launch failed")
- if(landing.remaining.length!==2||course.length!==30)throw Error("missing runway or rings at launch")
+ if(landing.remaining.length!==2||course.length!==(region===5?48:30))throw Error("missing runway or rings at launch")
  const order=course.slice()
  if(miss)order.splice(0,order.length-1)
  for(const [i,g] of order.entries()){
@@ -120,7 +120,8 @@ window.raceTest=()=>{
  check(state==='fly'&&!a.result&&!b.result&&a.shove.x<0&&b.shove.x>0,'impulse')
  check(contact===1?a.speed<25&&b.spin>0:a.speed>50,'spin')
  if(contact===0){
- const wall=terrain.passes[0]
+ // Landmark gates have open sides, so crash into a pass that has a wall there.
+ const wall=terrain.passes.find(w=>w.solid(new V(w.x+w.width*1.6,w.y,w.z)))
  a.pos.set(wall.x+wall.width*1.6,wall.y,wall.z)
  run(.02)
  check(a.recoverUntil&&!a.result&&!b.result&&state==='fly','only one pilot resets')
